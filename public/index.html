@@ -33,30 +33,63 @@
   .vazio{font-size:13px;opacity:.55}
   .ajuda{margin-top:18px;font-size:12px;line-height:1.7;opacity:.7;text-align:center}
   kbd{background:#33402a;border-radius:4px;padding:1px 6px;font-family:inherit}
+  .boneco{display:flex;gap:16px;align-items:flex-start;background:#11160d;border:1px solid #33422a;border-radius:12px;padding:12px}
+  #prev{width:150px;height:170px;border-radius:10px;background:radial-gradient(circle at 50% 40%,#3a4a2a,#151a10);flex:none}
+  .pers{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+  .pers .lin{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .pers .lin b{width:84px;font-size:11px;color:#a9b98a;text-transform:uppercase;letter-spacing:.5px}
+  .pers button.t{padding:5px 9px;border-radius:7px;border:2px solid #3d4f2c;background:#1a2213;color:#e8ecd9;font-size:12px;font-weight:700;cursor:pointer}
+  .pers button.t.sel{border-color:#e9f59a;background:#2f3b22}
+  .pers .sw{width:20px;height:20px;border-radius:50%;border:2px solid #0006;cursor:pointer;padding:0}
+  .pers .sw.sel{border-color:#fff;box-shadow:0 0 0 2px #e9f59a}
+  .herois{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+  .herois button{padding:6px 10px;border-radius:8px;border:1px solid #5b6f3c;background:#24301a;color:#e9f59a;font-weight:800;font-size:12px;cursor:pointer}
+  .topo2{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:14px}
+  .anel{width:84px;height:84px;cursor:pointer;transition:transform .15s} .anel:hover{transform:scale(1.06)}
+  .anel canvas{width:100%;height:100%;border-radius:50%;display:block;box-shadow:0 6px 18px #0008}
+  .topo2 b{font-size:18px}
+  .campo canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0} .campo>div{position:relative;z-index:1}
+  .opt canvas.arte{display:block;width:100%;height:76px;margin:-4px 0 6px}
+  .criar{position:relative;overflow:hidden;border-radius:16px !important;color:#0e1409 !important;background:linear-gradient(120deg,#9cc33f,#c9e86a 30%,#7fae2e 55%,#b8dc55 80%,#9cc33f) !important;background-size:300% 100% !important;
+    animation:liquido 6s ease-in-out infinite;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -6px 14px rgba(40,70,10,.35),0 10px 26px rgba(143,174,60,.35);transition:transform .25s cubic-bezier(.2,.9,.3,1.4),box-shadow .25s}
+  .criar::before{content:'';position:absolute;inset:0 0 50% 0;border-radius:16px 16px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+  .criar::after{content:'';position:absolute;top:-40%;left:var(--mx,50%);width:160px;height:180%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(255,255,255,.55),rgba(255,255,255,0));opacity:0;transition:opacity .3s;pointer-events:none}
+  .criar:hover{transform:scale(1.025);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -6px 14px rgba(40,70,10,.35),0 14px 34px rgba(143,174,60,.5)} .criar:hover::after{opacity:1}
+  .criar:active{transform:scale(.97)}
+  @keyframes liquido{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
 </style>
 </head>
 <body>
 <div id="entrada"><div class="card">
+  <div class="topo2" id="topo2" style="display:none"><div class="anel" id="anel" title="Clique para trocar o boneco"><canvas id="mini" width="160" height="160"></canvas></div><b id="nomeMini"></b></div>
   <h1>ESQUADRÃO JET</h1>
   <div class="sub">Airsoft com jetpack</div>
   <input id="nome" maxlength="14" placeholder="Seu apelido">
+  <div id="passo1">
+  <h3>Passo 1 · Monte seu boneco</h3>
+  <div class="boneco"><canvas id="prev" width="300" height="340"></canvas><div class="pers" id="pers"></div></div>
+  <button class="criar" id="concluir">CONCLUIR BONECO ›</button>
+  </div>
+  <div id="passo2" style="display:none">
   <h3>Partidas abertas</h3>
   <div id="salas"><div class="vazio">Nenhuma partida aberta agora. Crie a sua abaixo.</div></div>
   <h3>Escolha o campo</h3>
   <div class="campos" id="campos"></div>
   <h3>Modo de jogo</h3>
   <div class="row">
-    <div class="opt sel" data-mode="ffa">Todos contra todos<small>cada um por si</small></div>
-    <div class="opt" data-mode="times">Times<small>Verde contra Laranja</small></div>
+    <div class="opt sel" data-mode="ffa"><canvas class="arte" width="320" height="120"></canvas>Todos contra todos<small>cada um por si</small></div>
+    <div class="opt" data-mode="times"><canvas class="arte" width="320" height="120"></canvas>Times<small>Verde contra Laranja</small></div>
   </div>
   <h3 id="qtdTitulo">Jogadores na partida</h3>
   <div class="row"><div class="qtd" id="qtd"></div><span id="qtdLabel"></span></div>
   <button class="criar" id="criar">CRIAR PARTIDA</button>
   <div class="ajuda">Vagas sem gente são preenchidas por robôs de nível médio. Quem entrar depois ocupa o lugar de um robô.<br>
     <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som</div>
+  </div>
 </div></div>
 <canvas id="c"></canvas>
 <script src="visual.js"></script>
+<script src="lobby-art.js"></script>
 <script src="sfx.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -80,8 +113,9 @@ const CAMPOS = [
 ];
 const escolha = { arena: localStorage.campo || 'mata', mode: localStorage.modo || 'ffa', size: +(localStorage.qtd || 0) };
 const camposEl = document.getElementById('campos');
-for (const c of CAMPOS){ const el=document.createElement('div'); el.className='campo'; el.style.background=c.bg; el.dataset.id=c.id;
-  el.innerHTML=`<div>${c.name}<small>${c.d}</small></div>`; el.onclick=()=>{ escolha.arena=c.id; pintar(); }; camposEl.appendChild(el); }
+for (const c of CAMPOS){ const el=document.createElement('div'); el.className='campo'; el.dataset.id=c.id;
+  el.innerHTML=`<canvas width="200" height="120"></canvas><div>${c.name}<small>${c.d}</small></div>`; drawThumb(c.id, el.querySelector('canvas')); el.onclick=()=>{ escolha.arena=c.id; pintar(); }; camposEl.appendChild(el); }
+document.querySelectorAll('.opt').forEach(o => drawModeArt(o.dataset.mode, o.querySelector('canvas.arte')));
 document.querySelectorAll('.opt').forEach(o => o.onclick = () => { escolha.mode=o.dataset.mode; escolha.size=0; pintar(); });
 function pintar(){
   document.querySelectorAll('.campo').forEach(e=>e.classList.toggle('sel', e.dataset.id===escolha.arena));
@@ -115,7 +149,7 @@ function join(opts){
   localStorage.nome = name; localStorage.campo = escolha.arena; localStorage.modo = escolha.mode; localStorage.qtd = escolha.size;
   if (ws) try { ws.onclose=null; ws.close(); } catch {}
   ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://') + location.host);
-  ws.onopen = () => ws.send(JSON.stringify(Object.assign({t:'join', name}, opts)));
+  ws.onopen = () => ws.send(JSON.stringify(Object.assign({t:'join', name, look: lookToStr(meuVisual)}, opts)));
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.t === 'hello'){ myId = m.id; MAP = m.map; RECTS = m.rects; ROOM = m.room; snaps=[]; latest=null; buildMap();
@@ -134,7 +168,7 @@ addEventListener('keydown', e => { if (e.code==='Escape' && ws){ ws.close(); } }
 
 function onState(m){
   const pm = new Map();
-  for (const a of m.p) pm.set(a[0], {id:a[0],x:a[1],y:a[2],ang:a[3],hp:a[4],fuel:a[5],dead:a[6],jet:a[7],w:a[8],ammo:a[9],gren:a[10],k:a[11],d:a[12],inv:a[13],hit:a[14],resp:a[15],color:a[16],name:a[17],team:a[18],bot:a[19]});
+  for (const a of m.p) pm.set(a[0], {id:a[0],x:a[1],y:a[2],ang:a[3],hp:a[4],fuel:a[5],dead:a[6],jet:a[7],w:a[8],ammo:a[9],gren:a[10],k:a[11],d:a[12],inv:a[13],hit:a[14],resp:a[15],color:a[16],name:a[17],team:a[18],bot:a[19],look:lookCached(a[20])});
   latest = {p:pm, b:m.b, g:m.g, k:m.k}; teamScore = m.s || teamScore; matchInfo = {r: m.r||0, im: m.im||0, w: m.w||''};
   { const me = pm.get(myId); if (me){ window.myPos = {x:me.x+13, y:me.y+22}; SFX.jetpack(!!me.jet && !me.dead); } }
   snaps.push({at:performance.now(), p:pm}); if (snaps.length > 10) snaps.shift();
@@ -162,8 +196,87 @@ function onState(m){
   feed = feed.slice(0,6);
 }
 
+
+// ---------- personalizar o boneco ----------
+const CORES = ['#e23b3b','#b8322a','#ff7a1a','#f2c12e','#6fcf3c','#1f8a4c','#1fb5a4','#2f7de1','#3a4fb8','#9b4de0','#e84a9b','#ffffff','#9aa0a6','#222222'];
+const PELES = ['#f1c9a5','#d9a47a','#c99067','#a56d45','#7a4b2c','#5a3520'];
+const CAB = ['#1b1410','#3b2a1e','#7a4a22','#d8b262','#b5341f','#e8e3d8','#2f6fd8','#e84a9b'];
+const OPCOES = [
+  ['suit','Traje',['Militar','Herói','Ninja','Piloto']],
+  ['c1','Cor principal',CORES],
+  ['c2','Cor detalhe',CORES],
+  ['skin','Pele',PELES],
+  ['hair','Cabelo',['Careca','Curto','Moicano','Comprido','Black']],
+  ['hairC','Cor cabelo',CAB],
+  ['head','Cabeça',['Nada','Capacete','Boné','Máscara','Capuz']],
+  ['eyes','Olhos',['Normal','Tático','Escuro','Visor']],
+  ['cape','Capa',['Sem','Com']],
+  ['emb','Emblema',['Nenhum','Raio','Estrela','Círculo','Asa']],
+];
+const HEROIS = {
+  'Capitão Faísca': {suit:1,c1:'#2f7de1',c2:'#f2c12e',skin:'#d9a47a',hair:1,hairC:'#1b1410',head:3,eyes:0,cape:1,emb:1},
+  'Fênix Rubra':    {suit:1,c1:'#e23b3b',c2:'#ff7a1a',skin:'#f1c9a5',hair:3,hairC:'#b5341f',head:0,eyes:2,cape:1,emb:4},
+  'Sombra Noturna': {suit:2,c1:'#9b4de0',c2:'#222222',skin:'#a56d45',hair:0,hairC:'#1b1410',head:4,eyes:3,cape:1,emb:0},
+  'Muralha Verde':  {suit:1,c1:'#1f8a4c',c2:'#ffffff',skin:'#7a4b2c',hair:4,hairC:'#1b1410',head:0,eyes:1,cape:0,emb:3},
+  'Estrela Polar':  {suit:3,c1:'#ffffff',c2:'#3a4fb8',skin:'#f1c9a5',hair:2,hairC:'#d8b262',head:2,eyes:2,cape:0,emb:2},
+};
+let meuVisual = lookFromStr(localStorage.look) || {...LOOK_DEFAULT};
+function montarPers(){
+  const el = document.getElementById('pers'); el.innerHTML = '';
+  const hb = document.createElement('div'); hb.className='herois';
+  for (const [n,L] of Object.entries(HEROIS)){ const b=document.createElement('button'); b.textContent=n; b.onclick=()=>{ meuVisual={...L}; salvarVisual(); }; hb.appendChild(b); }
+  const sorte=document.createElement('button'); sorte.textContent='🎲 Sortear'; sorte.onclick=()=>{ for (const [k,,ops] of OPCOES) meuVisual[k] = typeof ops[0]==='string'&&ops[0][0]==='#' ? ops[Math.random()*ops.length|0] : Math.random()*ops.length|0; salvarVisual(); };
+  hb.appendChild(sorte); el.appendChild(hb);
+  for (const [k,rot,ops] of OPCOES){
+    const lin=document.createElement('div'); lin.className='lin'; lin.innerHTML=`<b>${rot}</b>`;
+    ops.forEach((o,i)=>{ const cor = o[0]==='#'; const b=document.createElement('button');
+      b.className = cor ? 'sw' : 't'; if (cor) b.style.background=o; else b.textContent=o;
+      if ((cor ? meuVisual[k]===o : meuVisual[k]===i)) b.classList.add('sel');
+      b.onclick=()=>{ meuVisual[k] = cor ? o : i; salvarVisual(); }; lin.appendChild(b); });
+    el.appendChild(lin);
+  }
+}
+function salvarVisual(){ localStorage.look = lookToStr(meuVisual); montarPers(); }
+const pv = document.getElementById('prev'), pctx = pv.getContext('2d');
+const bonecoPrev = {id:'prev', x:0, y:0, ang:0, hp:100, w:'rifle', preview:true, team:''};
+function desenharPrev(){
+  if (document.getElementById('entrada').style.display!=='none'){
+    const tt = performance.now()/1000;
+    bonecoPrev.look = meuVisual; bonecoPrev.ang = 0.75 + Math.sin(tt*.8)*.12;
+    bonecoPrev.jet = Math.sin(tt*.6)>.6 ? 1 : 0;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,300,340);
+    ctx.setTransform(5,0,0,5,150-13*5-25,95); drawSoldier(bonecoPrev,false); ctx.restore();
+    pctx.clearRect(0,0,300,340); pctx.drawImage(cv,0,0,300,340,0,0,300,340);
+    particles.length = 0;
+  }
+  requestAnimationFrame(desenharPrev);
+}
+montarPers(); desenharPrev();
+document.querySelectorAll('.criar').forEach(b => b.addEventListener('mousemove', e => { const r=b.getBoundingClientRect(); b.style.setProperty('--mx', (e.clientX-r.left)+'px'); }));
+const nomeEl = document.getElementById('nome');
+function irPasso(n){ document.getElementById('passo1').style.display = n===1?'':'none'; document.getElementById('passo2').style.display = n===2?'':'none';
+  nomeEl.style.display = n===1 ? '' : 'none'; document.getElementById('topo2').style.display = n===2 ? '' : 'none'; document.getElementById('nomeMini').textContent = nomeEl.value.trim() || localStorage.nome || 'Operador';
+  localStorage.passo = n; if (n===2) atualizarSalas && atualizarSalas(); }
+document.getElementById('concluir').onclick = () => { if (!nomeEl.value.trim()){ nomeEl.focus(); nomeEl.placeholder='Digite seu apelido primeiro'; return; } localStorage.nome = nomeEl.value.trim(); salvarVisual(); irPasso(2); };
+document.getElementById('anel').onclick = () => irPasso(1);
+const mini = document.getElementById('mini').getContext('2d');
+if (localStorage.look && localStorage.nome) irPasso(2);
+// reação ao passar o mouse: tira os óculos, ou pisca e dá tchau
+let hoverT = null, hoverKind = 'tchau', kAtual = 0, oculosT = -1;
+const anel = document.getElementById('anel');
+anel.onmouseenter = () => { hoverT = performance.now(); oculosT = 0; const temOculos = (meuVisual.eyes===1||meuVisual.eyes===2) && meuVisual.head!==3 && meuVisual.head!==4;
+  hoverKind = temOculos ? 'oculos' : (hoverKind==='tchau' ? 'piscar' : 'tchau'); };
+anel.onmouseleave = () => { hoverT = null; };
+function reacao(){ const alvo = hoverT ? 1 : 0; kAtual += (alvo - kAtual) * .18;
+  if (hoverKind==='oculos'){ if (hoverT) oculosT = (performance.now()-hoverT)/1000; else if (oculosT>=0 && oculosT<1.15) oculosT = Math.max(oculosT,1.15)+.033, oculosT = oculosT; else if (oculosT>=0) oculosT += .033;
+    if (oculosT>1.75) { oculosT = -1; return null; } return oculosT>=0 ? {kind:'oculos', e:oculosT} : null; }
+  if (hoverKind==='piscar' && hoverT){ const e=(performance.now()-hoverT)/600; return {kind:'piscar', k: e<1 ? e : .9}; }
+  return kAtual > .01 ? {kind:hoverKind, k:kAtual} : null; }
+setInterval(()=>{ if (document.getElementById('passo2').style.display!=='none'){ drawPortrait(mini, meuVisual, 160, reacao()); } }, 33);
+
+
 // ---------- entrada ----------
-let muted=false; const GRENADE_FULL_MS = 1000; const gCharge = {start:null, id:0, pow:0}; const hpWatch={hp:100,t:0,up:false};
+let muted=false; const _lk=new Map(); function lookCached(s){ if(!_lk.has(s)) _lk.set(s, lookFromStr(s)); return _lk.get(s); } const GRENADE_FULL_MS = 1000; const gCharge = {start:null, id:0, pow:0}; const hpWatch={hp:100,t:0,up:false};
 addEventListener('keydown', e => { keys[e.code]=true; if (e.code==='KeyM'){ muted=!muted; SFX.mute(muted); } if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code]=false; if (e.code==='Tab') showBoard=false; });
 cv.addEventListener('mousemove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });

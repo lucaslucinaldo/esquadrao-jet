@@ -295,8 +295,31 @@ function stepGrenades(R) {
 
 // ---------- vagas: humanos entram, robôs completam ----------
 function teamCount(R, team, bot) { return [...R.players.values()].filter(p => p.team === team && (bot === undefined || !!p.bot === bot)).length; }
+// ---------- visual do boneco ----------
+const HEX = /^#[0-9a-f]{6}$/i;
+const LOOK_LIMITS = [4, 0, 0, 0, 5, 0, 5, 4, 2, 5]; // suit, c1, c2, skin, hair, hairC, head, eyes, cape, emb
+function cleanLook(str) {
+  const a = String(str || '').split(',').slice(0, 10);
+  if (a.length < 10) return '';
+  return a.map((v, i) => LOOK_LIMITS[i] ? String(Math.max(0, Math.min(LOOK_LIMITS[i] - 1, v | 0))) : (HEX.test(v) ? v : '#888888')).join(',');
+}
+const BOT_PALETTE = ['#e23b3b','#2f7de1','#f2c12e','#9b4de0','#1fb5a4','#ff7a1a','#e84a9b','#6fcf3c','#ffffff','#222222','#3a4fb8','#b8322a'];
+const SKINS = ['#f1c9a5','#d9a47a','#c99067','#a56d45','#7a4b2c','#5a3520'];
+const HAIRS = ['#1b1410','#3b2a1e','#7a4a22','#d8b262','#b5341f','#e8e3d8','#2f6fd8'];
+const pick = a => a[Math.random() * a.length | 0];
+function botLook(R) {
+  const used = new Set([...R.players.values()].map(p => (p.look || '').split(',')[1]));
+  const free = BOT_PALETTE.filter(c => !used.has(c));
+  const c1 = free.length ? pick(free) : pick(BOT_PALETTE);
+  let c2 = pick(BOT_PALETTE); while (c2 === c1) c2 = pick(BOT_PALETTE);
+  const suit = Math.random() * 4 | 0;
+  const head = suit === 2 ? 4 : suit === 0 ? 1 : pick([0, 2, 3, 1]);
+  return [suit, c1, c2, pick(SKINS), 1 + (Math.random() * 4 | 0), pick(HAIRS), head, suit === 3 ? 2 : pick([0, 1, 2, 3]), suit === 1 ? 1 : 0, suit === 1 ? 1 + (Math.random() * 4 | 0) : 0].join(',');
+}
+
 function addPlayer(R, base) {
   const p = Object.assign({ id: nextId++, kills: 0, deaths: 0, input: { ang: 0 } }, base);
+  if (!p.look) p.look = botLook(R);
   if (R.mode === 'times') {
     if (!p.team) {
       const ha = teamCount(R, 'A', false), hb = teamCount(R, 'B', false);
@@ -357,7 +380,7 @@ function tickRoom(R) {
     t: 'state',
     p: [...R.players.values()].map(p => [p.id, Math.round(p.x), Math.round(p.y), +p.input.ang.toFixed(2), p.hp | 0,
       +p.fuel.toFixed(2), p.dead ? 1 : 0, p.jet ? 1 : 0, p.weapon, p.ammo === Infinity ? -1 : p.ammo, p.gren, p.kills, p.deaths,
-      p.inv > 0 ? 1 : 0, p.hitT > 0 ? 1 : 0, p.dead ? Math.ceil(p.respawn) : 0, p.color, p.name, p.team, p.bot ? 1 : 0]),
+      p.inv > 0 ? 1 : 0, p.hitT > 0 ? 1 : 0, p.dead ? Math.ceil(p.respawn) : 0, p.color, p.name, p.team, p.bot ? 1 : 0, p.look]),
     b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60)]),
     g: R.grenades.map(g => [Math.round(g.x), Math.round(g.y)]),
     k: R.pickups.filter(p => p.alive).map(p => [p.id, p.x, p.y, p.w]),
@@ -391,7 +414,7 @@ wss.on('connection', ws => {
       const name = String(m.name || 'Operador').replace(/[<>]/g, '').slice(0, 14) || 'Operador';
       if (m.room) { R = rooms.get(m.room | 0); if (!R || !canJoin(R)) { ws.send(JSON.stringify({ t: 'full' })); R = null; return; } }
       else R = createRoom(m.create || {});
-      p = addPlayer(R, { ws, name, bot: false });
+      p = addPlayer(R, { ws, name, bot: false, look: cleanLook(m.look) });
       balance(R);
       ws.send(JSON.stringify({ t: 'hello', id: p.id, map: R.map, rects: R.rects, room: roomInfo(R) }));
       R.events.push({ t: 'join', n: name });
