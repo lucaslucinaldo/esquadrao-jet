@@ -57,6 +57,11 @@
   .criar:hover{transform:scale(1.025);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -6px 14px rgba(40,70,10,.35),0 14px 34px rgba(143,174,60,.5)} .criar:hover::after{opacity:1}
   .criar:active{transform:scale(.97)}
   @keyframes liquido{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  #sairBox{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);z-index:50}
+  .sairCard{background:#1a2213;border:1px solid #4d6233;border-radius:16px;padding:22px 26px;text-align:center;max-width:340px;box-shadow:0 20px 50px #000a}
+  .sairCard b{font-size:20px;color:#e9f59a} .sairCard p{font-size:14px;color:#c8d0b6;line-height:1.45}
+  .sairBtns{display:flex;gap:10px;margin-top:14px} .sairBtns button{flex:1;padding:12px;border-radius:10px;border:0;font-weight:800;font-size:15px;cursor:pointer}
+  #ficar{background:#8fae3c;color:#11160d} #sair{background:#3a1f1a;color:#ffb3a3;border:1px solid #7a3a2e}
 </style>
 </head>
 <body>
@@ -88,6 +93,8 @@
   </div>
 </div></div>
 <canvas id="c"></canvas>
+<div id="sairBox"><div class="sairCard"><b>Sair da partida?</b><p>Se você sair, um robô entra no seu lugar.<br>A partida continua para os outros jogadores.</p>
+  <div class="sairBtns"><button id="ficar">Continuar jogando</button><button id="sair">Sair</button></div></div></div>
 <script src="visual.js"></script>
 <script src="lobby-art.js"></script>
 <script src="sfx.js"></script>
@@ -164,7 +171,14 @@ function join(opts){
 }
 document.getElementById('nome').value = localStorage.nome || '';
 document.getElementById('criar').onclick = () => join({create:{arena:escolha.arena, mode:escolha.mode, size:escolha.size}});
-addEventListener('keydown', e => { if (e.code==='Escape' && ws){ ws.close(); } });
+// Esc pergunta antes de sair (Esc de novo ou "Continuar" fecha a pergunta)
+const sairBox = document.getElementById('sairBox');
+function abrirSair(){ sairBox.style.display='flex'; for (const k in keys) keys[k]=false; mouse.down=false; mouse.right=false; document.getElementById('ficar').focus(); }
+function fecharSair(){ sairBox.style.display='none'; }
+addEventListener('keydown', e => { if (e.code!=='Escape' || !ws || ws.readyState!==1) return; e.preventDefault();
+  sairBox.style.display==='flex' ? fecharSair() : abrirSair(); });
+document.getElementById('ficar').onclick = fecharSair;
+document.getElementById('sair').onclick = () => { fecharSair(); ws.close(); };
 
 function onState(m){
   const pm = new Map();
@@ -277,7 +291,7 @@ setInterval(()=>{ if (document.getElementById('passo2').style.display!=='none'){
 
 // ---------- entrada ----------
 let muted=false; const _lk=new Map(); function lookCached(s){ if(!_lk.has(s)) _lk.set(s, lookFromStr(s)); return _lk.get(s); } const GRENADE_FULL_MS = 1000; const gCharge = {start:null, id:0, pow:0}; const hpWatch={hp:100,t:0,up:false};
-addEventListener('keydown', e => { keys[e.code]=true; if (e.code==='KeyM'){ muted=!muted; SFX.mute(muted); } if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
+addEventListener('keydown', e => { if (sairBox.style.display==='flex') return; keys[e.code]=true; if (e.code==='KeyM'){ muted=!muted; SFX.mute(muted); } if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code]=false; if (e.code==='Tab') showBoard=false; });
 cv.addEventListener('mousemove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });
 cv.addEventListener('mousedown', e => { if(e.button===2) mouse.right=true; else mouse.down=true; });
