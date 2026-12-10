@@ -53,7 +53,7 @@
   <div class="row"><div class="qtd" id="qtd"></div><span id="qtdLabel"></span></div>
   <button class="criar" id="criar">CRIAR PARTIDA</button>
   <div class="ajuda">Vagas sem gente são preenchidas por robôs de nível médio. Quem entrar depois ocupa o lugar de um robô.<br>
-    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · <kbd>G</kbd>/botão direito granada · <kbd>Tab</kbd> placar · <kbd>M</kbd> som</div>
+    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som</div>
 </div></div>
 <canvas id="c"></canvas>
 <script src="visual.js"></script>
@@ -163,7 +163,7 @@ function onState(m){
 }
 
 // ---------- entrada ----------
-let muted=false; const hpWatch={hp:100,t:0,up:false};
+let muted=false; const GRENADE_FULL_MS = 1000; const gCharge = {start:null, id:0, pow:0}; const hpWatch={hp:100,t:0,up:false};
 addEventListener('keydown', e => { keys[e.code]=true; if (e.code==='KeyM'){ muted=!muted; SFX.mute(muted); } if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code]=false; if (e.code==='Tab') showBoard=false; });
 cv.addEventListener('mousemove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });
@@ -175,8 +175,13 @@ setInterval(() => {
   if (!ws || ws.readyState!==1 || !latest) return;
   const me = latest.p.get(myId); if (!me) return;
   const a = Math.atan2(mouse.y + cam.y - (me.y+16), mouse.x + cam.x - (me.x+13));
+  // granada: segurar G (ou botão direito) carrega a força; soltar joga
+  const holding = !!(keys.KeyG || mouse.right) && !me.dead && me.gren > 0;
+  const now = performance.now();
+  if (holding && gCharge.start === null) gCharge.start = now;
+  if (!holding && gCharge.start !== null) { gCharge.id++; gCharge.pow = Math.min(1, (now - gCharge.start) / GRENADE_FULL_MS); gCharge.start = null; }
   ws.send(JSON.stringify({t:'in', l:keys.KeyA||keys.ArrowLeft, r:keys.KeyD||keys.ArrowRight, u:keys.KeyW||keys.Space||keys.ArrowUp,
-    f:mouse.down, g:keys.KeyG||mouse.right, a:+a.toFixed(3)}));
+    f:mouse.down, gid:gCharge.id, gp:+gCharge.pow.toFixed(2), a:+a.toFixed(3)}));
 }, 1000/30);
 
 // ---------- interpolação ----------
@@ -234,6 +239,13 @@ function frame(now){
 }
 
 function drawHUD(ps, me, dt){
+  if (me && gCharge.start !== null && !me.dead){
+    const k = Math.min(1, (performance.now()-gCharge.start)/GRENADE_FULL_MS);
+    const sx = me.x+13-cam.x, sy = me.y-cam.y-30;
+    ctx.fillStyle='#000b'; ctx.beginPath(); ctx.roundRect(sx-26,sy-6,52,9,4); ctx.fill();
+    ctx.fillStyle = k<1 ? `hsl(${50-k*45},90%,55%)` : '#ff4d2e'; ctx.beginPath(); ctx.roundRect(sx-24,sy-4,48*k,5,3); ctx.fill();
+    ctx.font='bold 10px system-ui'; ctx.textAlign='center'; ctx.fillStyle='#fff'; ctx.fillText(k<1?'GRANADA':'FORÇA MÁXIMA', sx, sy-10);
+  }
   if (me){
     // painel inferior esquerdo
     ctx.fillStyle='#0009'; ctx.beginPath(); ctx.roundRect(16,H-96,280,80,10); ctx.fill();

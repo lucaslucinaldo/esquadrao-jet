@@ -222,10 +222,15 @@ function stepPlayer(R, p) {
     R.events.push({ t: 'shot', w: p.weapon, x: cx, y: cy, id: p.id });
     if (p.ammo !== Infinity && --p.ammo <= 0) { p.weapon = 'pistol'; p.ammo = Infinity; }
   }
-  if (i.gren && p.gren > 0 && p.gcd <= 0) {
-    p.gren--; p.gcd = 0.8;
+  // granada: humano joga quando solta o G (gid muda), com a força carregada; robô joga com força média
+  let throwPow = -1;
+  if (p.bot) { if (i.gren) throwPow = 0.45 + Math.random() * 0.4; }
+  else if (i.gid !== undefined && i.gid !== p.lastGid) { p.lastGid = i.gid; throwPow = Math.max(0, Math.min(1, i.gp || 0)); }
+  if (throwPow >= 0 && p.gren > 0 && p.gcd <= 0) {
+    p.gren--; p.gcd = 0.6;
+    const speed = 380 + throwPow * 820;   // toque: ~380 (perto) · carga cheia: ~1200 (longe)
     R.events.push({ t: 'throw', id: p.id, x: p.x, y: p.y });
-    R.grenades.push({ x: p.x + PW / 2, y: p.y + 14, vx: Math.cos(i.ang) * 650 + p.vx * 0.5, vy: Math.sin(i.ang) * 650 + p.vy * 0.3, o: p.id, fuse: 2.2 });
+    R.grenades.push({ x: p.x + PW / 2, y: p.y + 14, vx: Math.cos(i.ang) * speed + p.vx * 0.5, vy: Math.sin(i.ang) * speed + p.vy * 0.3, o: p.id, fuse: 2.2 });
   }
   for (const pk of R.pickups) {
     if (!pk.alive) continue;
@@ -391,7 +396,8 @@ wss.on('connection', ws => {
       ws.send(JSON.stringify({ t: 'hello', id: p.id, map: R.map, rects: R.rects, room: roomInfo(R) }));
       R.events.push({ t: 'join', n: name });
     } else if (m.t === 'in' && p) {
-      p.input = { l: !!m.l, r: !!m.r, u: !!m.u, fire: !!m.f, gren: !!m.g, ang: Number(m.a) || 0 };
+      p.input = { l: !!m.l, r: !!m.r, u: !!m.u, fire: !!m.f, gid: m.gid | 0, gp: Number(m.gp) || 0, ang: Number(m.a) || 0 };
+      if (p.lastGid === undefined) p.lastGid = m.gid | 0;
     }
   });
   ws.on('close', () => {
