@@ -62,6 +62,8 @@
   .sairCard b{font-size:20px;color:#e9f59a} .sairCard p{font-size:14px;color:#c8d0b6;line-height:1.45}
   .sairBtns{display:flex;gap:10px;margin-top:14px} .sairBtns button{flex:1;padding:12px;border-radius:10px;border:0;font-weight:800;font-size:15px;cursor:pointer}
   #ficar{background:#8fae3c;color:#11160d} #sair{background:#3a1f1a;color:#ffb3a3;border:1px solid #7a3a2e}
+  #somBtn{position:fixed;left:20px;bottom:150px;z-index:40;display:none;padding:8px 12px;border-radius:12px;border:1px solid #ffffff30;background:rgba(10,14,8,.6);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+  #somBtn:hover{background:rgba(30,40,22,.8)}
 </style>
 </head>
 <body>
@@ -93,6 +95,7 @@
   </div>
 </div></div>
 <canvas id="c"></canvas>
+<button id="somBtn" title="Som (tecla M)"></button>
 <div id="sairBox"><div class="sairCard"><b>Sair da partida?</b><p>Se você sair, um robô entra no seu lugar.<br>A partida continua para os outros jogadores.</p>
   <div class="sairBtns"><button id="ficar">Continuar jogando</button><button id="sair">Sair</button></div></div></div>
 <script src="visual.js"></script>
@@ -151,7 +154,7 @@ atualizarSalas(); setInterval(atualizarSalas, 2000);
 
 let ROOM = null;
 function join(opts){
-  SFX.init();
+  SFX.init(); aplicarSom();
   const name = document.getElementById('nome').value.trim() || 'Operador';
   localStorage.nome = name; localStorage.campo = escolha.arena; localStorage.modo = escolha.mode; localStorage.qtd = escolha.size;
   if (ws) try { ws.onclose=null; ws.close(); } catch {}
@@ -171,6 +174,13 @@ function join(opts){
 }
 document.getElementById('nome').value = localStorage.nome || '';
 document.getElementById('criar').onclick = () => join({create:{arena:escolha.arena, mode:escolha.mode, size:escolha.size}});
+const SOM_TXT = ['🔊 Som completo', '🔉 Sem memes', '🔇 Mudo'];
+const somBtn = document.getElementById('somBtn');
+function aplicarSom(){ muted = somModo===2; SFX.mute(muted); somBtn.textContent = SOM_TXT[somModo] + '  (M)'; if (somModo!==0) for (const k in memeAudio) memeAudio[k].pause(); }
+function trocarSom(){ somModo = (somModo+1)%3; localStorage.som = somModo; aplicarSom(); }
+somBtn.onclick = e => { e.stopPropagation(); trocarSom(); somBtn.blur(); };
+somBtn.onmousedown = e => e.stopPropagation();
+setInterval(()=>{ somBtn.style.display = ws && ws.readyState===1 ? 'block' : 'none'; }, 300);
 // Esc pergunta antes de sair (Esc de novo ou "Continuar" fecha a pergunta)
 const sairBox = document.getElementById('sairBox');
 function abrirSair(){ sairBox.style.display='flex'; for (const k in keys) keys[k]=false; mouse.down=false; mouse.right=false; document.getElementById('ficar').focus(); }
@@ -188,6 +198,9 @@ function onState(m){
   snaps.push({at:performance.now(), p:pm}); if (snaps.length > 10) snaps.shift();
   for (const e of m.e){
     if (e.t==='kill'){ if (e.kid===myId && e.vid!==myId) SFX.kill(); if (e.vid===myId) SFX.die();
+      const deGranada = /granada/i.test(e.how||'');
+      if (e.vid===myId){ minhaSequencia = 0; meme(e.kid===myId && deGranada ? 'propria-granada' : 'morreu', true); }
+      else if (e.kid===myId){ minhaSequencia++; meme(minhaSequencia===3 ? 'sequencia' : deGranada ? 'granada' : 'eliminou', minhaSequencia===3); }
       if (e.x!==undefined){ SFX.pop(e.x,e.y);
         // estouro em pedaços vermelhos
         for(let i=0;i<34;i++){ const a=Math.random()*6.28, sp=120+Math.random()*420; const c=['#b3261e','#8f1d16','#d2382b','#6e140f'][i%4];
@@ -201,7 +214,9 @@ function onState(m){
     if (e.t==='shot') SFX.shot(e.w,e.x,e.y,e.id===myId);
     if (e.t==='throw') SFX.throwG(e.x,e.y);
     if (e.t==='pick' && e.id===myId) SFX.pick();
-    if (e.t==='end') SFX.round();
+    if (e.t==='end'){ SFX.round(); minhaSequencia = 0;
+      const eu = latest && latest.p.get(myId); const meuTime = eu && eu.team==='A' ? 'Time VERDE' : eu && eu.team==='B' ? 'Time LARANJA' : null;
+      const venci = meuTime ? e.w===meuTime : (eu && e.w===eu.name); meme(venci ? 'venceu' : 'perdeu', true); }
     if (e.t==='spark') for(let i=0;i<4;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.25,c:'#ffd27a',s:2});
     if (e.t==='blood') for(let i=0;i<6;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.8)*260,life:.5,c:'#b3261e',s:3,g:1});
     if (e.t==='boom'){ SFX.boom(e.x,e.y); shake = 14; for(let i=0;i<40;i++){const a=Math.random()*6.28,s=Math.random()*500; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6+Math.random()*.4,c:i%3?'#ff9a2e':'#5a5a52',s:4+Math.random()*6});} }
@@ -290,8 +305,19 @@ setInterval(()=>{ if (document.getElementById('passo2').style.display!=='none'){
 
 
 // ---------- entrada ----------
+// ---------- memes (só para você, volume baixo) ----------
+let somModo = +(localStorage.som || 0);   // 0 completo · 1 sem memes · 2 mudo
+const MEME_VOL = 0.32, memeAudio = {}, memeUlt = {t:0, n:''};
+for (const n of ['morreu','eliminou','granada','sequencia','propria-granada','sem-granada','perdeu','venceu']){ const a = new Audio('sons/'+n+'.mp3'); a.preload='auto'; a.volume=MEME_VOL; memeAudio[n]=a; }
+function meme(n, prioridade){ if (somModo!==0) return; const agora=performance.now();
+  if (!prioridade && agora - memeUlt.t < 2500) return;          // não empilha memes
+  if (n===memeUlt.n && agora - memeUlt.t < 8000 && !prioridade) return;  // não repete o mesmo seguido
+  for (const k in memeAudio) memeAudio[k].pause();
+  const a = memeAudio[n]; a.currentTime=0; a.volume=MEME_VOL; a.play().catch(()=>{}); memeUlt.t=agora; memeUlt.n=n; }
+let minhaSequencia = 0, semGranadaAvisou = false;
 let muted=false; const _lk=new Map(); function lookCached(s){ if(!_lk.has(s)) _lk.set(s, lookFromStr(s)); return _lk.get(s); } const GRENADE_FULL_MS = 1000; const gCharge = {start:null, id:0, pow:0}; const hpWatch={hp:100,t:0,up:false};
-addEventListener('keydown', e => { if (sairBox.style.display==='flex') return; keys[e.code]=true; if (e.code==='KeyM'){ muted=!muted; SFX.mute(muted); } if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
+aplicarSom();
+addEventListener('keydown', e => { if (sairBox.style.display==='flex') return; keys[e.code]=true; if (e.code==='KeyM'){ trocarSom(); } if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code]=false; if (e.code==='Tab') showBoard=false; });
 cv.addEventListener('mousemove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });
 cv.addEventListener('mousedown', e => { if(e.button===2) mouse.right=true; else mouse.down=true; });
@@ -303,6 +329,8 @@ setInterval(() => {
   const me = latest.p.get(myId); if (!me) return;
   const a = Math.atan2(mouse.y + cam.y - (me.y+16), mouse.x + cam.x - (me.x+13));
   // granada: segurar G (ou botão direito) carrega a força; soltar joga
+  if ((keys.KeyG || mouse.right) && !me.dead && me.gren <= 0 && !semGranadaAvisou){ semGranadaAvisou = true; meme('sem-granada'); }
+  if (!(keys.KeyG || mouse.right)) semGranadaAvisou = false;
   const holding = !!(keys.KeyG || mouse.right) && !me.dead && me.gren > 0;
   const now = performance.now();
   if (holding && gCharge.start === null) gCharge.start = now;
@@ -413,7 +441,7 @@ function drawHUD(ps, me, dt){
   if (roundBanner && (roundBanner.life-=dt)>0){ ctx.globalAlpha=Math.min(1,roundBanner.life); ctx.font='bold 40px system-ui'; ctx.fillStyle='#fff';
     ctx.fillText(roundBanner.txt.toUpperCase(),W/2,H*.3); ctx.font='15px system-ui'; ctx.fillStyle='#c9d97a'; ctx.fillText(roundBanner.sub||'',W/2,H*.3+26); ctx.globalAlpha=1; }
   ctx.textAlign='left'; ctx.font='11px system-ui'; ctx.fillStyle='#fff7'; ctx.fillText('Esc: sair da partida', 20, H-124);
-  ctx.textAlign='left'; ctx.font='12px system-ui'; ctx.fillStyle='#fff9'; ctx.fillText(muted?'Som: desligado (M)':'Som: ligado (M)', 20, H-108);
+  ctx.textAlign='left'; ctx.font='12px system-ui'; ctx.fillStyle='#fff9'; 
   // placar curto no topo
   const rank = [...ps].sort((a,b)=>b.k-a.k||a.d-b.d);
   ctx.textAlign='right'; ctx.font='bold 13px system-ui';
