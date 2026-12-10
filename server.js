@@ -30,6 +30,8 @@ function createRoom(cfg) {
   const R = { id: nextRoom++, m, mode, size, map: { w: m.w, h: m.h, id: m.id, name: m.name }, rects: m.rects,
     players: new Map(), bullets: [], grenades: [], events: [], pickups: [], score: { A: 0, B: 0 } };
   R.capacity = mode === 'times' ? size * 2 : size;
+  R.duration = +process.env.MATCH_SECS || 180; // 3 minutos
+  R.left = R.duration; R.inter = 0; R.winner = '';
   for (let i = 0; i < 9; i++) { const pk = { id: i, alive: false, t: 0 }; R.pickups.push(pk); respawnPickup(R, pk); }
   rooms.set(R.id, R); return R;
 }
@@ -318,9 +320,32 @@ function canJoin(R) {
   return humans(R).length < R.size;
 }
 
+// ---------- fim de partida e troca de campo ----------
+function endMatch(R) {
+  if (R.mode === 'times') {
+    R.winner = R.score.A > R.score.B ? 'Time VERDE' : R.score.B > R.score.A ? 'Time LARANJA' : 'Empate';
+  } else {
+    const best = [...R.players.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
+    R.winner = best ? best.name : '';
+  }
+  R.inter = 8; R.bullets = []; R.grenades = [];
+  R.events.push({ t: 'end', w: R.winner, next: MAPS[(MAPS.indexOf(R.m) + 1) % MAPS.length].name });
+}
+function nextArena(R) {
+  R.m = MAPS[(MAPS.indexOf(R.m) + 1) % MAPS.length];
+  R.map = { w: R.m.w, h: R.m.h, id: R.m.id, name: R.m.name }; R.rects = R.m.rects;
+  R.score = { A: 0, B: 0 }; R.left = R.duration; R.winner = '';
+  for (const pk of R.pickups) respawnPickup(R, pk);
+  for (const p of R.players.values()) { p.kills = 0; p.deaths = 0; spawn(R, p); }
+  const msg = JSON.stringify({ t: 'map', map: R.map, rects: R.rects, room: roomInfo(R) });
+  for (const p of R.players.values()) if (!p.bot && p.ws.readyState === 1) p.ws.send(msg);
+}
+
 // ---------- laço ----------
 function tickRoom(R) {
-  for (const p of R.players.values()) stepPlayer(R, p);
+  if (R.inter > 0) { if ((R.inter -= DT) <= 0) nextArena(R); }
+  else { if ((R.left -= DT) <= 0) endMatch(R); }
+  if (R.inter <= 0) for (const p of R.players.values()) stepPlayer(R, p);
   stepBullets(R); stepGrenades(R);
   for (const pk of R.pickups) if (!pk.alive && (pk.t -= DT) <= 0) respawnPickup(R, pk);
   const snap = JSON.stringify({
@@ -331,7 +356,7 @@ function tickRoom(R) {
     b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60)]),
     g: R.grenades.map(g => [Math.round(g.x), Math.round(g.y)]),
     k: R.pickups.filter(p => p.alive).map(p => [p.id, p.x, p.y, p.w]),
-    e: R.events, s: R.score,
+    e: R.events, s: R.score, r: Math.max(0, Math.ceil(R.left)), im: Math.ceil(R.inter), w: R.winner,
   });
   R.events = [];
   for (const p of R.players.values()) if (!p.bot && p.ws.readyState === 1) p.ws.send(snap);

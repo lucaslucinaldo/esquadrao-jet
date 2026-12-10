@@ -66,7 +66,7 @@ let ws, myId = 0, MAP = {w:2600,h:1300}, RECTS = [];
 let snaps = [];            // [{at, p:Map}]
 let latest = null, feed = [], particles = [], shake = 0;
 const keys = {}, mouse = {x:0,y:0,down:false,right:false};
-let cam = {x:0,y:0}, showBoard = false, roundBanner = null, teamScore = {A:0,B:0};
+let cam = {x:0,y:0}, showBoard = false, roundBanner = null, teamScore = {A:0,B:0}, matchInfo = {r:0,im:0,w:''};
 
 const NAMES = {pistol:'Pistola',smg:'Submetralhadora',rifle:'Fuzil',shotgun:'Escopeta',sniper:'Precisão',grenades:'Granadas'};
 
@@ -121,6 +121,8 @@ function join(opts){
     if (m.t === 'hello'){ myId = m.id; MAP = m.map; RECTS = m.rects; ROOM = m.room; snaps=[]; latest=null; buildMap();
       roundBanner = {txt: m.map.name, sub: m.room.mode==='times' ? `Times ${m.room.size} x ${m.room.size}` : 'Todos contra todos', life: 3};
       document.getElementById('entrada').style.display='none'; }
+    else if (m.t === 'map'){ MAP = m.map; RECTS = m.rects; ROOM = m.room; snaps = []; latest = null; buildMap();
+      roundBanner = {txt: m.map.name, sub: 'Nova partida', life: 3}; }
     else if (m.t === 'full'){ alert('Essa partida já está cheia de gente. Crie outra ou escolha outra.'); atualizarSalas(); }
     else if (m.t === 'state') onState(m);
   };
@@ -133,7 +135,7 @@ addEventListener('keydown', e => { if (e.code==='Escape' && ws){ ws.close(); } }
 function onState(m){
   const pm = new Map();
   for (const a of m.p) pm.set(a[0], {id:a[0],x:a[1],y:a[2],ang:a[3],hp:a[4],fuel:a[5],dead:a[6],jet:a[7],w:a[8],ammo:a[9],gren:a[10],k:a[11],d:a[12],inv:a[13],hit:a[14],resp:a[15],color:a[16],name:a[17],team:a[18],bot:a[19]});
-  latest = {p:pm, b:m.b, g:m.g, k:m.k}; teamScore = m.s || teamScore;
+  latest = {p:pm, b:m.b, g:m.g, k:m.k}; teamScore = m.s || teamScore; matchInfo = {r: m.r||0, im: m.im||0, w: m.w||''};
   { const me = pm.get(myId); if (me){ window.myPos = {x:me.x+13, y:me.y+22}; SFX.jetpack(!!me.jet && !me.dead); } }
   snaps.push({at:performance.now(), p:pm}); if (snaps.length > 10) snaps.shift();
   for (const e of m.e){
@@ -151,6 +153,7 @@ function onState(m){
     if (e.t==='shot') SFX.shot(e.w,e.x,e.y,e.id===myId);
     if (e.t==='throw') SFX.throwG(e.x,e.y);
     if (e.t==='pick' && e.id===myId) SFX.pick();
+    if (e.t==='end') SFX.round();
     if (e.t==='spark') for(let i=0;i<4;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.25,c:'#ffd27a',s:2});
     if (e.t==='blood') for(let i=0;i<6;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.8)*260,life:.5,c:'#b3261e',s:3,g:1});
     if (e.t==='boom'){ SFX.boom(e.x,e.y); shake = 14; for(let i=0;i<40;i++){const a=Math.random()*6.28,s=Math.random()*500; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6+Math.random()*.4,c:i%3?'#ff9a2e':'#5a5a52',s:4+Math.random()*6});} }
@@ -260,6 +263,14 @@ function drawHUD(ps, me, dt){
     ctx.fillStyle='#000a'; ctx.beginPath(); ctx.roundRect(W/2-100,10,200,30,10); ctx.fill();
     ctx.font='bold 12px system-ui'; ctx.fillStyle='#c9d97a'; ctx.fillText(MAP.name.toUpperCase(), W/2, 30);
   }
+  { const mm=Math.floor(matchInfo.r/60), ss=String(matchInfo.r%60).padStart(2,'0'), ty = ROOM && ROOM.mode==='times' ? 74 : 60;
+    ctx.fillStyle='#000a'; ctx.beginPath(); ctx.roundRect(W/2-36,ty-17,72,24,8); ctx.fill();
+    ctx.font='bold 15px system-ui'; ctx.textAlign='center'; ctx.fillStyle = matchInfo.r<=30 ? '#ff8a5a' : '#fff'; ctx.fillText(`${mm}:${ss}`, W/2, ty); }
+  if (matchInfo.im>0){ ctx.fillStyle='#000c'; ctx.fillRect(0,H/2-80,W,160); ctx.textAlign='center';
+    ctx.fillStyle='#c9d97a'; ctx.font='bold 16px system-ui'; ctx.fillText('FIM DA PARTIDA',W/2,H/2-44);
+    ctx.fillStyle='#fff'; ctx.font='bold 36px system-ui'; ctx.fillText(matchInfo.w==='Empate' ? 'Empate!' : `${matchInfo.w} venceu!`, W/2, H/2);
+    if (ROOM && ROOM.mode==='times'){ ctx.font='bold 18px system-ui'; ctx.fillStyle='#8fcf4f'; ctx.textAlign='right'; ctx.fillText(`VERDE ${teamScore.A}`,W/2-14,H/2+32); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText('×',W/2,H/2+32); ctx.fillStyle='#ffa552'; ctx.textAlign='left'; ctx.fillText(`${teamScore.B} LARANJA`,W/2+14,H/2+32); ctx.textAlign='center'; }
+    ctx.font='14px system-ui'; ctx.fillStyle='#fffc'; ctx.fillText(`Próximo campo em ${matchInfo.im}s`, W/2, H/2+60); }
   if (roundBanner && (roundBanner.life-=dt)>0){ ctx.globalAlpha=Math.min(1,roundBanner.life); ctx.font='bold 40px system-ui'; ctx.fillStyle='#fff';
     ctx.fillText(roundBanner.txt.toUpperCase(),W/2,H*.3); ctx.font='15px system-ui'; ctx.fillStyle='#c9d97a'; ctx.fillText(roundBanner.sub||'',W/2,H*.3+26); ctx.globalAlpha=1; }
   ctx.textAlign='left'; ctx.font='11px system-ui'; ctx.fillStyle='#fff7'; ctx.fillText('Esc: sair da partida', 20, H-124);
