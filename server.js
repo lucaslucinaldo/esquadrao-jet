@@ -14,12 +14,13 @@ const WEAPONS = {
   shotgun: { dmg: 11, rate: 0.85, speed: 1300, spread: 0.28, pellets: 7, ammo: 12, life: 0.35 },
   sniper:  { dmg: 85, rate: 1.3,  speed: 3000, spread: 0.0,  pellets: 1, ammo: 6, life: 1.2 },
   // especiais: laser é ÚNICO no mapa, infinito, com bateria que recarrega; rojão de fogo é raro, 3 tiros, explosão grande
-  laser:   { dmg: 30, rate: 0.11, speed: 4200, spread: 0.0,  pellets: 1, ammo: Infinity, life: 0.45, battery: true },
+  laser:   { dmg: 55, rate: 0.12, speed: 5000, spread: 0.0,  pellets: 1, ammo: Infinity, life: 0.4, battery: true },
   rojao:   { dmg: 0,  rate: 1.0,  speed: 950,  spread: 0.0,  pellets: 1, ammo: 3, life: 2.2, rocket: true },
+  chamas:  { dmg: 2.5,  rate: 0.05, speed: 620,  spread: 0.14, pellets: 2, ammo: 5 * 32, life: 0.42, flame: true },
 };
-const LASER_SHOT = 0.1, LASER_RECHARGE = 0.3;
+const LASER_SHOT = 0.08, LASER_RECHARGE = 0.45;   // rajada de ~1,5 s; parou, enche de novo em ~2 s
 const PW = 26, PH = 44, MAXHP = 100, MAXFUEL = 1;
-const LOOT = ['smg', 'smg', 'rifle', 'rifle', 'shotgun', 'shotgun', 'sniper', 'grenades', 'grenades', 'grenades', 'rojao'];
+const LOOT = ['smg', 'smg', 'rifle', 'rifle', 'shotgun', 'shotgun', 'sniper', 'grenades', 'grenades', 'grenades', 'chamas', 'rojao'];
 const TEAM_COLORS = { A: '#5f8f2f', B: '#d9822b' };
 const FFA_COLORS = ['#6b8f3a', '#b5651d', '#3e6e8f', '#8f3e5a', '#c9a227', '#5a8f7b', '#7a5a9f', '#9f4a3a', '#4f7fa0', '#a06a4f'];
 const BOT_NAMES = ['Falcão', 'Cobra', 'Lobo', 'Tigre', 'Raio', 'Sombra', 'Gavião', 'Pantera', 'Trovão', 'Coruja', 'Jaguar', 'Fera', 'Onça', 'Tatu'];
@@ -78,7 +79,7 @@ function randomSpot(R) {
 function respawnPickup(R, pk) {
   const [x, y] = randomSpot(R); pk.x = x; pk.y = y; pk.alive = true;
   const has = w => R.pickups.some(p => p !== pk && p.alive && p.w === w);
-  let w; do { w = LOOT[Math.floor(Math.random() * LOOT.length)]; } while ((w === 'sniper' || w === 'rojao') && has(w));
+  let w; do { w = LOOT[Math.floor(Math.random() * LOOT.length)]; } while (w === 'sniper' && has(w));
   pk.w = w;
 }
 
@@ -114,7 +115,7 @@ function spawn(R, p) {
     if (score > bd) { bd = score; best = s; }
   }
   Object.assign(p, { x: best[0] - PW / 2, y: best[1] - PH, vx: 0, vy: 0, hp: MAXHP, fuel: MAXFUEL, dead: false,
-    weapon: 'pistol', ammo: Infinity, cd: 0, gren: 3, gcd: 0, inv: 1.5, calm: 0, input: { ang: p.team === 'B' ? Math.PI : 0 } });
+    weapon: 'pistol', ammo: Infinity, cd: 0, gren: 3, gcd: 0, inv: 1.5, calm: 0, burn: 0, input: { ang: p.team === 'B' ? Math.PI : 0 } });
   if (p.bot) p.ai = newAI();
 }
 function damage(R, p, dmg, by, how) {
@@ -169,7 +170,7 @@ function navPath(R, x0, y0, x1, y1) {
 function newAI() { return { react: 0.5, target: null, retarget: 0, err: 0, errT: 0, strafe: 1, strafeT: 0, wander: null, wanderT: 0,
   jetHold: 0, stuckT: 0, lastX: 0, lastY: 0, escape: 0, escDir: 1, fuelLock: false, path: null, pathT: 0, pi: 0 }; }
 // distância que cada arma gosta de manter — curta, para irem pra cima
-const PREF = { shotgun: 110, smg: 220, pistol: 250, rifle: 320, sniper: 520, laser: 380, rojao: 420 };
+const PREF = { shotgun: 110, smg: 220, pistol: 250, rifle: 320, sniper: 520, laser: 380, chamas: 150, rojao: 420 };
 function botThink(R, b) {
   const ai = b.ai, cx = b.x + PW / 2, cy = b.y + 16, feet = b.y + PH;
   const inp = { l: false, r: false, u: false, fire: false, gren: false, ang: b.input.ang || 0 };
@@ -195,7 +196,7 @@ function botThink(R, b) {
     const want = Math.atan2(ty + (T.vy || 0) * lead * 0.5 - cy, tx + (T.vx || 0) * lead * 0.7 - cx) + ai.err;
     const da = Math.atan2(Math.sin(want - inp.ang), Math.cos(want - inp.ang));
     inp.ang += da * Math.min(1, DT * 8);
-    inp.fire = vis && ai.react <= 0 && d < W.speed * W.life * 0.95 && !(W.rocket && d < 260) && Math.abs(da) < (b.weapon === 'sniper' ? 0.06 : 0.3);
+    inp.fire = vis && ai.react <= 0 && d < W.speed * W.life * 0.95 && !(W.flame && d > 260) && !(W.rocket && d < 260) && Math.abs(da) < (b.weapon === 'sniper' ? 0.06 : 0.3);
     if (vis && b.gren > 0 && d > 160 && d < 520 && Math.random() < 0.006) inp.gren = true;
     const pref = PREF[b.weapon] || 250;
     if (!vis || d > pref) { goalX = tx; goalY = ty; }                                  // vai pra cima
@@ -246,6 +247,7 @@ function stepPlayer(R, p) {
   // vida volta aos poucos depois de 4 s sem levar dano
   p.calm = (p.calm || 0) + DT;
   if (p.calm > 4 && p.hp < MAXHP) p.hp = Math.min(MAXHP, p.hp + 12 * DT);
+  if (p.burn > 0) { p.burn -= DT; damage(R, p, 38 * DT, p.burnBy, 'lança-chamas (queimado)'); if (p.dead) return; }
   p.inv = Math.max(0, p.inv - DT); p.cd -= DT; p.gcd -= DT; p.hitT = Math.max(0, (p.hitT || 0) - DT);
   const dir = Math.max(-1, Math.min(1, (i.r ? 1 : 0) - (i.l ? 1 : 0) + (i.mx || 0)));
   p.vx += (dir * 330 - p.vx) * Math.min(1, (p.ground ? 14 : 5) * DT);
@@ -272,10 +274,11 @@ function stepPlayer(R, p) {
     for (let k = 0; k < W.pellets; k++) {
       const a = i.ang + (Math.random() - 0.5) * W.spread * 2;
       R.bullets.push({ x: cx + Math.cos(a) * 26, y: cy + Math.sin(a) * 26, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed,
-        o: p.id, dmg: W.dmg, life: W.life, w: p.weapon, rocket: !!W.rocket });
+        o: p.id, dmg: W.dmg, life: W.life, w: p.weapon, rocket: !!W.rocket, flame: !!W.flame, hit: W.flame ? new Set() : null });
     }
-    R.events.push({ t: 'shot', w: p.weapon, x: cx, y: cy, id: p.id });
-    if (p.ammo !== Infinity && --p.ammo <= 0) { p.weapon = 'pistol'; p.ammo = Infinity; }
+    if (!W.flame || (p.fs = (p.fs || 0) + 1) % 4 === 1) R.events.push({ t: 'shot', w: p.weapon, x: cx, y: cy, id: p.id });
+    if (W.flame) p.ammo--;
+    if (p.ammo !== Infinity && (W.flame ? p.ammo : --p.ammo) <= 0) { p.weapon = 'pistol'; p.ammo = Infinity; }
   }
   // granada: humano joga quando solta o G (gid muda), com a força carregada; robô joga com força média
   let throwPow = -1;
@@ -305,13 +308,15 @@ function stepBullets(R) {
     let alive = true;
     for (let s = 0; s < 4 && alive; s++) {
       b.x += b.vx * DT / 4; b.y += b.vy * DT / 4;
-      if (pointSolid(R, b.x, b.y)) { alive = false; if (b.rocket) blast(R, b.x - b.vx * DT / 4, b.y - b.vy * DT / 4, b.o, 'rojão'); else R.events.push({ t: 'spark', x: b.x, y: b.y }); break; }
+      if (b.flame) { b.vx *= 0.985; b.vy = b.vy * 0.985 - 30 * DT; }
+      if (pointSolid(R, b.x, b.y)) { alive = false; if (b.flame) break; if (b.rocket) blast(R, b.x - b.vx * DT / 4, b.y - b.vy * DT / 4, b.o, 'rojão'); else R.events.push({ t: 'spark', x: b.x, y: b.y }); break; }
       for (const p of R.players.values()) {
         if (p.dead || p.id === b.o) continue;
         const o = R.players.get(b.o);
         if (R.mode === 'times' && o && o.team === p.team) continue;   // bala passa pelo colega
         if (b.x > p.x && b.x < p.x + PW && b.y > p.y && b.y < p.y + PH) {
           if (b.rocket) { blast(R, b.x, b.y, b.o, 'rojão (em cheio)'); alive = false; break; }
+          if (b.flame) { if (!b.hit.has(p.id)) { b.hit.add(p.id); damage(R, p, b.dmg, b.o, 'lança-chamas'); p.burn = 3; p.burnBy = b.o; } continue; }
           const head = b.y < p.y + 12;
           damage(R, p, b.dmg * (head ? 1.6 : 1), b.o, b.w + (head ? ' (cabeça)' : ''));
           R.events.push({ t: 'blood', x: b.x, y: b.y, v: p.id, o: b.o }); alive = false; break;
@@ -449,9 +454,9 @@ function tickRoom(R) {
   const snap = JSON.stringify({
     t: 'state',
     p: [...R.players.values()].map(p => [p.id, Math.round(p.x), Math.round(p.y), +p.input.ang.toFixed(2), p.hp | 0,
-      +p.fuel.toFixed(2), p.dead ? 1 : 0, p.jet ? 1 : 0, p.weapon, p.weapon === 'laser' ? Math.round((p.bat ?? 1) * 100) + (p.lock ? 1000 : 0) : p.ammo === Infinity ? -1 : p.ammo, p.gren, p.kills, p.deaths,
-      p.inv > 0 ? 1 : 0, p.hitT > 0 ? 1 : 0, p.dead ? Math.ceil(p.respawn) : 0, p.color, p.name, p.team, p.bot ? 1 : 0, p.look]),
-    b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60), b.w === 'laser' ? 1 : b.rocket ? 2 : 0]),
+      +p.fuel.toFixed(2), p.dead ? 1 : 0, p.jet ? 1 : 0, p.weapon, p.weapon === 'laser' ? Math.round((p.bat ?? 1) * 100) + (p.lock ? 1000 : 0) : p.ammo === Infinity ? -1 : p.weapon === 'chamas' ? Math.ceil(p.ammo / 32) : p.ammo, p.gren, p.kills, p.deaths,
+      p.inv > 0 ? 1 : 0, p.burn > 0 ? 2 : p.hitT > 0 ? 1 : 0, p.dead ? Math.ceil(p.respawn) : 0, p.color, p.name, p.team, p.bot ? 1 : 0, p.look]),
+    b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60), b.w === 'laser' ? 1 : b.rocket ? 2 : b.flame ? 3 : 0, b.flame ? +(0.42 - b.life).toFixed(2) : 0]),
     g: R.grenades.map(g => [Math.round(g.x), Math.round(g.y)]),
     k: R.pickups.filter(p => p.alive).map(p => [p.id, p.x, p.y, p.w]),
     e: R.events, s: R.score, r: Math.max(0, Math.ceil(R.left)), im: Math.ceil(R.inter), w: R.winner,

@@ -352,15 +352,26 @@ const GUN_DEFS = {
     shine(x,14,4.5,26);
   }},
   rojao: { w:66, h:24, gx:24, gy:12, draw(x){
-    gunPath(x,[4,7,52,7,52,15,4,15]); x.fillStyle=metal(x,7,15,'#8a9a5a','#55632f','#2b3317'); x.fill(); edge(x);          // tubo verde
-    gunPath(x,[0,6,6,6,6,16,0,16]); x.fillStyle=metal(x,6,16); x.fill(); edge(x);                                            // boca de trás
-    gunPath(x,[52,5.5,58,5.5,58,16.5,52,16.5]); x.fillStyle=metal(x,5.5,16.5); x.fill(); edge(x);                            // boca da frente
-    gunPath(x,[57,8,65,9.5,65,12.5,57,14]); x.fillStyle=metal(x,8,14,'#ff9a5a','#d9481f','#7a1d08'); x.fill(); edge(x);      // ponta do rojão
-    x.fillStyle='#e0b22f'; x.fillRect(14,7,3,8); x.fillRect(40,7,3,8);                                                        // faixas amarelas
+    gunPath(x,[4,7,52,7,52,15,4,15]); x.fillStyle=metal(x,7,15,'#8a9a5a','#55632f','#2b3317'); x.fill(); edge(x);
+    gunPath(x,[0,6,6,6,6,16,0,16]); x.fillStyle=metal(x,6,16); x.fill(); edge(x);
+    gunPath(x,[52,5.5,58,5.5,58,16.5,52,16.5]); x.fillStyle=metal(x,5.5,16.5); x.fill(); edge(x);
+    gunPath(x,[57,8,65,9.5,65,12.5,57,14]); x.fillStyle=metal(x,8,14,'#ff9a5a','#d9481f','#7a1d08'); x.fill(); edge(x);
+    x.fillStyle='#e0b22f'; x.fillRect(14,7,3,8); x.fillRect(40,7,3,8);
     gunPath(x,[20,15,24,15,24.5,22,20.5,22]); x.fillStyle=polymer(x,15,22); x.fill(); edge(x);
     gunPath(x,[30,15,34,15,34.5,21,30.5,21]); x.fillStyle=polymer(x,15,21); x.fill(); edge(x);
-    gunPath(x,[24,2.5,34,2.5,34,7,24,7]); x.fillStyle=polymer(x,2.5,7); x.fill(); edge(x);                                    // mira
+    gunPath(x,[24,2.5,34,2.5,34,7,24,7]); x.fillStyle=polymer(x,2.5,7); x.fill(); edge(x);
     shine(x,6,8,44);
+  }},
+  chamas: { w:62, h:24, gx:22, gy:10, draw(x){
+    gunPath(x,[0,7,12,6,14,8,14,13,4,15,0,14]); x.fillStyle=polymer(x,6,15); x.fill(); edge(x);                         // coronha
+    gunPath(x,[13,5,40,5,40,13,13,13]); x.fillStyle=metal(x,5,13,'#c8a14a','#8a6a24','#4a3810'); x.fill(); edge(x);    // corpo latão
+    gunPath(x,[40,7,56,7,56,11,40,11]); x.fillStyle=metal(x,7,11); x.fill(); edge(x);                                   // cano
+    gunPath(x,[55,6,61,5,61,13,55,12]); x.fillStyle=metal(x,5,13,'#5a5e62'); x.fill(); edge(x);                         // bocal
+    x.fillStyle='#ff8a2a'; x.beginPath(); x.arc(59,9,1.6,0,6.28); x.fill();                                              // chama piloto
+    gunPath(x,[18,13,30,13,30,22,18,22]); x.fillStyle=metal(x,13,22,'#e0452f','#a8261a','#5a120a'); x.fill(); edge(x);  // tanque vermelho
+    x.fillStyle='#fff3'; x.fillRect(20,14,2,7);
+    gunPath(x,[33,13,37,13,37.5,19,33.5,19]); x.fillStyle=polymer(x,13,19); x.fill(); edge(x);
+    shine(x,14,6,24);
   }},
 };
 function gunSprite(w){

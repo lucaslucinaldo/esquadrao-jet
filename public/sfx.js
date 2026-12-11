@@ -41,6 +41,7 @@ const SFX = (() => {
                     noise(o.node, o.t + .32, .05, { freq: 1800, q: 4, gain: .35 }); noise(o.node, o.t + .42, .06, { freq: 1200, q: 4, gain: .35 }); }, // tchac-tchac do pump
     laser:   o => { tone(o.node, o.t, .16, { type: 'sawtooth', from: 1800, to: 240, gain: .35 }); tone(o.node, o.t, .1, { type: 'sine', from: 3200, to: 900, gain: .25 }); },
     rojao:   o => { noise(o.node, o.t, .5, { type: 'lowpass', freq: 1800, sweepTo: 300, gain: 1 }); tone(o.node, o.t, .3, { from: 110, to: 40, gain: .9 }); noise(o.node, o.t + .05, .9, { freq: 900, q: .8, gain: .35 }); },
+    chamas:  o => { noise(o.node, o.t, .28, { type: 'lowpass', freq: 1300, sweepTo: 500, gain: .55 }); noise(o.node, o.t, .2, { freq: 3000, q: .6, gain: .12 }); },
     sniper:  o => { noise(o.node, o.t, .05, { freq: 4500, q: .5, gain: 1.2 }); tone(o.node, o.t, .25, { from: 160, to: 32, gain: 1.1 });
                     noise(o.node, o.t + .02, .9, { type: 'lowpass', freq: 1400, sweepTo: 120, gain: .45 });                                       // eco longo
                     noise(o.node, o.t + .6, .05, { freq: 1500, q: 5, gain: .3 }); },                                                               // ferrolho
