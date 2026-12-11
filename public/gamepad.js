@@ -40,12 +40,13 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
     ['jet',   'Jetpack',           [6, 4, 2]],
     ['gren',  'Granada (segure)',  [5, 1]],
     ['board', 'Placar',            [17, 10]],
-    ['som',   'Som',               [3, 11]],
+    ['troca', 'Trocar arma',       [3]],
+    ['som',   'Som',               [11]],
     ['sair',  'Sair / pausa',      [9, 8]],
   ];
   const PADRAO = Object.fromEntries(ACOES.map(a => [a[0], a[2]]));
-  let MAPA; try { MAPA = Object.assign({}, PADRAO, JSON.parse(localStorage.padMapa2 || '{}')); } catch { MAPA = { ...PADRAO }; }
-  const salvar = () => { localStorage.padMapa2 = JSON.stringify(MAPA); };
+  let MAPA; try { MAPA = Object.assign({}, PADRAO, JSON.parse(localStorage.padMapa3 || '{}')); } catch { MAPA = { ...PADRAO }; }
+  const salvar = () => { localStorage.padMapa3 = JSON.stringify(MAPA); };
   const val = (e, acao) => Math.max(0, ...MAPA[acao].map(i => e.bt[i] || 0));
 
   const pega = () => { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of l) if (g && g.connected) return g; return null; };
@@ -141,6 +142,10 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
     if (algo) PAD.usando = true;
     // sala de espera: o dono começa com ✕ ou Options
     const st = document.getElementById('startBtn');
+    const pb = document.getElementById('posterBox');
+    if (pb && pb.style.display === 'flex') { if (pressionou('pb0', e.bt[0] > .5 || e.bt[9] > .5)) document.getElementById('posterOk').click(); return; }
+    const rv = document.getElementById('fimBox');
+    if (rv && rv.style.display === 'flex') { if (pressionou('rv0', e.bt[0] > .5)) document.getElementById('revBtn').click(); if (pressionou('rv1', e.bt[1] > .5 || e.bt[9] > .5)) document.getElementById('fimSair').click(); PAD.mx = 0; PAD.jet = 0; PAD.fire = false; PAD.gren = false; return; }
     if (st && st.style.display === 'block') { if (pressionou('st', e.bt[0] > .5 || e.bt[9] > .5)) st.click(); PAD.mx = 0; PAD.jet = 0; PAD.fire = false; PAD.gren = false; return; }
     PAD.mx = dpad || lx;
     // jetpack: botão (gatilho dosa a força) ou analógico esquerdo para cima / direcional para cima
@@ -164,6 +169,7 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
     showBoard = val(e, 'board') > .5 || (typeof keys!=='undefined' && keys.Tab);
     if (pressionou('sair', val(e, 'sair') > .5)) { if (sairBox.style.display==='flex') fecharSair(); else { abrirSair(); PAD.fire = false; prev.m9 = true; prev.m0 = e.bt[0] > .5; focar(document.getElementById('sair')); } }
     if (pressionou('som', val(e, 'som') > .5)) trocarSom();
+    if (pressionou('troca', val(e, 'troca') > .5)) trocarArma();
   }
 
   function laco(){

@@ -62,6 +62,15 @@
   .sairCard b{font-size:20px;color:#e9f59a} .sairCard p{font-size:14px;color:#c8d0b6;line-height:1.45}
   .sairBtns{display:flex;gap:10px;margin-top:14px} .sairBtns button{flex:1;padding:12px;border-radius:10px;border:0;font-weight:800;font-size:15px;cursor:pointer}
   #ficar{background:#8fae3c;color:#11160d} #sair{background:#3a1f1a;color:#ffb3a3;border:1px solid #7a3a2e}
+  #fimBox{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;z-index:45;pointer-events:none;padding-bottom:40px}
+  .fimCard{pointer-events:auto;background:rgba(8,12,6,.88);border:1px solid #ffffff25;border-radius:18px;padding:18px 26px;text-align:center;color:#fff;min-width:360px;backdrop-filter:blur(8px)}
+  .fimTit{font:800 30px system-ui;letter-spacing:.5px} .fimSub{font:14px system-ui;opacity:.8;margin-top:4px}
+  #fimSerie{margin:10px 0 4px;font:600 14px system-ui;color:#e9f59a}
+  #fimBox button{font:800 16px system-ui;padding:12px 22px;border-radius:12px;border:0;cursor:pointer;margin:6px}
+  #revBtn{background:#8fcf4f;color:#14200a} #revBtn.ok{background:#3b5a20;color:#cfe9b0} #fimSair{background:#ffffff20;color:#fff}
+  #posterBox{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:60;background:#05070a}
+  #poster{max-width:96vw;max-height:80vh;border-radius:16px;box-shadow:0 20px 80px #000}
+  #posterOk{width:auto;padding:14px 40px}
   #musBtn{position:fixed;left:20px;bottom:192px;z-index:40;display:none;padding:8px 12px;border-radius:12px;border:1px solid #ffffff30;background:rgba(10,14,8,.6);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   #somBtn{position:fixed;left:20px;bottom:150px;z-index:40;display:none;padding:8px 12px;border-radius:12px;border:1px solid #ffffff30;background:rgba(10,14,8,.6);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   #somBtn:hover{background:rgba(30,40,22,.8)}
@@ -114,6 +123,9 @@
 <canvas id="c"></canvas>
 <button id="somBtn" title="Som (tecla M)"></button>
 <button id="musBtn" title="Música (tecla N)"></button>
+<div id="fimBox"><div class="fimCard"><div class="fimTit" id="fimTit"></div><div class="fimSub" id="fimSub"></div><div id="fimSerie"></div>
+  <div class="sairBtns"><button id="revBtn">🔁 Revanche (✕)</button><button id="fimSair">Sair (◯)</button></div><div class="fimSub" id="fimVotos"></div></div></div>
+<div id="posterBox"><canvas id="poster" width="960" height="600"></canvas><button id="posterOk" class="criar">VOLTAR (✕)</button></div>
 <button id="startBtn" class="criar" style="display:none;position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;width:auto;padding:14px 34px">COMEÇAR AGORA ▶</button>
 <div id="sairBox"><div class="sairCard"><b>Sair da partida?</b><p>Se você sair, um robô entra no seu lugar.<br>A partida continua para os outros jogadores.</p><small style="color:#9aa58a">No controle: direcional escolhe · ✕ confirma · ◯ continua jogando</small>
   <div class="sairBtns"><button id="ficar">Continuar jogando</button><button id="sair">Sair</button></div><button class="padAbrir" onclick="PAD.abrirConfig()">🎮 Configurar controle</button></div></div>
@@ -131,7 +143,7 @@ let latest = null, feed = [], particles = [], shake = 0, burnDeaths = [];
 const keys = {}, mouse = {x:0,y:0,down:false,right:false};
 let cam = {x:0,y:0}, showBoard = false, roundBanner = null, teamScore = {A:0,B:0}, matchInfo = {r:0,im:0,w:''};
 
-const NAMES = {pistol:'Pistola',smg:'Submetralhadora',rifle:'Fuzil',shotgun:'Escopeta',sniper:'Precisão',grenades:'Granadas',laser:'LASER',chamas:'Lança-chamas',rojao:'Rojão de fogo'};
+const NAMES = {pistol:'Pistola',smg:'Submetralhadora',rifle:'Fuzil',shotgun:'Escopeta',sniper:'Precisão',grenades:'Granadas',laser:'LASER',chamas:'Lança-chamas',rojao:'Rojão de fogo',ak:'AK-47'};
 
 // ---------- tela de início ----------
 const CAMPOS = [
@@ -183,6 +195,7 @@ function join(opts){
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if ((m.t === 'hello' || m.t === 'map') && m.music !== undefined) tocarTrilha(m.music);
+    if (m.t === 'bye'){ mostrarPoster(); ws.onclose = null; try{ ws.close(); }catch{} MUSIC.stop(); return; }
     if (m.t === 'hello'){ myId = m.id; MAP = m.map; RECTS = m.rects; ROOM = m.room; snaps=[]; latest=null; buildMap();
       roundBanner = {txt: m.map.name, sub: m.room.mode==='times' ? `Times ${m.room.size} x ${m.room.size}` : 'Todos contra todos', life: 3};
       document.getElementById('entrada').style.display='none'; }
@@ -213,8 +226,8 @@ document.getElementById('sair').onclick = () => { fecharSair(); ws.close(); };
 
 function onState(m){
   const pm = new Map();
-  for (const a of m.p) pm.set(a[0], {id:a[0],x:a[1],y:a[2],ang:a[3],hp:a[4],fuel:a[5],dead:a[6],jet:a[7],w:a[8],ammo:a[9],gren:a[10],k:a[11],d:a[12],inv:a[13],hit:a[14],resp:a[15],color:a[16],name:a[17],team:a[18],bot:a[19],look:lookCached(a[20])});
-  latest = {p:pm, b:m.b, g:m.g, k:m.k}; teamScore = m.s || teamScore; matchInfo = {r: m.r||0, im: m.im||0, w: m.w||'', wt: m.wt||0, host: m.host, hum: m.hum||[], cap: m.cap||0};
+  for (const a of m.p) pm.set(a[0], {id:a[0],x:a[1],y:a[2],ang:a[3],hp:a[4],fuel:a[5],dead:a[6],jet:a[7],w:a[8],ammo:a[9],gren:a[10],k:a[11],d:a[12],inv:a[13],hit:a[14],resp:a[15],color:a[16],name:a[17],team:a[18],bot:a[19],look:lookCached(a[20]),alt:a[21]||'',dual:a[22],top:a[23]||''});
+  latest = {p:pm, b:m.b, g:m.g, k:m.k}; teamScore = m.s || teamScore; matchInfo = {r: m.r||0, im: m.im||0, rod: m.rod||0, serie: m.serie||{}, votos: m.votos||[], w: m.w||'', wt: m.wt||0, host: m.host, hum: m.hum||[], cap: m.cap||0};
   { const me = pm.get(myId); if (me){ window.myPos = {x:me.x+13, y:me.y+22}; SFX.jetpack(!!me.jet && !me.dead); } }
   snaps.push({at:performance.now(), p:pm}); if (snaps.length > 10) snaps.shift();
   for (const e of m.e){
@@ -237,9 +250,9 @@ function onState(m){
     if (e.t==='shot') SFX.shot(e.w,e.x,e.y,e.id===myId);
     if (e.t==='throw') SFX.throwG(e.x,e.y);
     if (e.t==='pick' && e.id===myId) SFX.pick();
-    if (e.t==='end'){ SFX.round(); minhaSequencia = 0;
+    if (e.t==='end'){ SFX.round(); minhaSequencia = 0; votei = false; fimFoto = latest ? [...latest.p.values()].map(p=>({...p})) : [];
       const eu = latest && latest.p.get(myId); const meuTime = eu && eu.team==='A' ? 'Time VERDE' : eu && eu.team==='B' ? 'Time LARANJA' : null;
-      const venci = meuTime ? e.w===meuTime : (eu && e.w===eu.name); meme(venci ? 'venceu' : 'perdeu', true); }
+      const venci = meuTime ? e.w===meuTime : (eu && e.w===eu.name); fanfarra(venci); }
     if (e.t==='go'){ roundBanner = {txt:'VALENDO!', sub:'A partida começou', life:2.5}; SFX.round && SFX.round(); }
     if (e.t==='spark') for(let i=0;i<4;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.25,c:'#ffd27a',s:2});
     if (e.t==='blood') for(let i=0;i<6;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.8)*260,life:.5,c:'#b3261e',s:3,g:1});
@@ -344,7 +357,7 @@ function meme(n, prioridade){ if (somModo!==0) return; const agora=performance.n
 let minhaSequencia = 0, semGranadaAvisou = false;
 let muted=false; const _lk=new Map(); function lookCached(s){ if(!_lk.has(s)) _lk.set(s, lookFromStr(s)); return _lk.get(s); } const GRENADE_FULL_MS = 1000; const gCharge = {start:null, id:0, pow:0}; const hpWatch={hp:100,t:0,up:false};
 aplicarSom();
-addEventListener('keydown', e => { if (sairBox.style.display==='flex') return; keys[e.code]=true; if (e.code==='KeyM'){ trocarSom(); } if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
+addEventListener('keydown', e => { if (sairBox.style.display==='flex') return; keys[e.code]=true; if (e.code==='KeyM'){ trocarSom(); } if (e.code==='KeyQ') trocarArma(); if (e.code==='Tab'){ showBoard=true; e.preventDefault(); } if(e.code==='Space') e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code]=false; if (e.code==='Tab') showBoard=false; });
 cv.addEventListener('mousemove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });
 cv.addEventListener('mousedown', e => { if(e.button===2) mouse.right=true; else mouse.down=true; });
@@ -366,7 +379,7 @@ setInterval(() => {
   if (!holding && gCharge.start !== null) { gCharge.id++; gCharge.pow = Math.min(1, (now - gCharge.start) / GRENADE_FULL_MS); gCharge.start = null; }
   const jetTecla = keys.KeyW||keys.Space||keys.ArrowUp ? 1 : 0;
   ws.send(JSON.stringify({t:'in', l:keys.KeyA||keys.ArrowLeft, r:keys.KeyD||keys.ArrowRight, mx: pad ? +pad.mx.toFixed(2) : 0,
-    u: Math.max(jetTecla, pad ? +pad.jet.toFixed(2) : 0), f: mouse.down || !!(pad && pad.fire), gid:gCharge.id, gp:+gCharge.pow.toFixed(2), a:+a.toFixed(3)}));
+    u: Math.max(jetTecla, pad ? +pad.jet.toFixed(2) : 0), f: mouse.down || !!(pad && pad.fire), gid:gCharge.id, gp:+gCharge.pow.toFixed(2), a:+a.toFixed(3), sw:trocaN}));
 }, 1000/30);
 
 // ---------- interpolação ----------
@@ -490,7 +503,12 @@ function drawHUD(ps, me, dt){
       ctx.fillStyle='#333'; ctx.fillRect(110,H-37,100,10);
       ctx.fillStyle= quente ? (Math.floor(performance.now()/180)%2?'#ff5a3a':'#ffb23a') : '#4fe0ff'; ctx.fillRect(110,H-37,100*bat,10);
       ctx.fillStyle= quente ? '#ffb23a' : '#e9f59a'; ctx.fillText(quente ? 'RECARREGANDO…' : `Granadas ${me.gren}`,218,H-27);
-    } else { ctx.fillStyle='#e9f59a'; ctx.fillText(`${NAMES[me.w]}  ${me.ammo<0?'∞':me.ammo}    Granadas ${me.gren}`,30,H-27); }
+    } else { ctx.fillStyle='#e9f59a'; const nome = me.w==='pistol' && me.dual ? '2 Pistolas' : NAMES[me.w]; ctx.fillText(`${nome}  ${me.ammo<0?'∞':me.ammo}    Granadas ${me.gren}`,30,H-27); }
+    if (me.alt){ ctx.fillStyle='#fffb'; ctx.font='bold 11px system-ui'; ctx.fillText(`Guardada: ${NAMES[me.alt]}  ·  Q / △ troca`,30,H-104); ctx.font='bold 13px system-ui'; }
+    else if (me.w!=='pistol'){ ctx.fillStyle='#fff9'; ctx.font='bold 11px system-ui'; ctx.fillText('Q / △ troca para a pistola',30,H-104); ctx.font='bold 13px system-ui'; }
+    // em cima de uma arma do chão: aviso para trocar
+    if (!me.dead && (me.w!=='pistol' || me.alt) && latest.k){ const pk = latest.k.find(k => k[3]!=='grenades' && k[3]!=='pistol' && k[3]!==me.w && k[3]!==me.alt && Math.abs(me.x+13-k[1])<30 && Math.abs(me.y+20-k[2])<40);
+      if (pk){ ctx.textAlign='center'; ctx.font='bold 14px system-ui'; ctx.fillStyle='#000a'; ctx.beginPath(); ctx.roundRect(me.x+13-cam.x-120,me.y-cam.y-62,240,24,8); ctx.fill(); ctx.fillStyle='#ffe27a'; ctx.fillText(`Q / △ pega ${NAMES[pk[3]]}`, me.x+13-cam.x, me.y-cam.y-45); ctx.textAlign='left'; } }
     if (me.dead){
       ctx.fillStyle='#000a'; ctx.fillRect(0,H/2-50,W,100);
       ctx.textAlign='center'; ctx.font='bold 30px system-ui'; ctx.fillStyle='#fff'; ctx.fillText('ELIMINADO',W/2,H/2-6);
@@ -523,11 +541,12 @@ function drawHUD(ps, me, dt){
     ctx.fillText(souDono ? 'Mande o link para os amigos e escolham esta partida em "Partidas abertas".' : 'Esperando quem criou a partida começar…', W/2, H-225);
     startBtn.style.display = souDono ? 'block' : 'none';
   } else startBtn.style.display = 'none';
+  mostrarFim();
   if (matchInfo.im>0){ ctx.fillStyle='#000c'; ctx.fillRect(0,H/2-80,W,160); ctx.textAlign='center';
     ctx.fillStyle='#c9d97a'; ctx.font='bold 16px system-ui'; ctx.fillText('FIM DA PARTIDA',W/2,H/2-44);
     ctx.fillStyle='#fff'; ctx.font='bold 36px system-ui'; ctx.fillText(matchInfo.w==='Empate' ? 'Empate!' : `${matchInfo.w} venceu!`, W/2, H/2);
     if (ROOM && ROOM.mode==='times'){ ctx.font='bold 18px system-ui'; ctx.fillStyle='#8fcf4f'; ctx.textAlign='right'; ctx.fillText(`VERDE ${teamScore.A}`,W/2-14,H/2+32); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText('×',W/2,H/2+32); ctx.fillStyle='#ffa552'; ctx.textAlign='left'; ctx.fillText(`${teamScore.B} LARANJA`,W/2+14,H/2+32); ctx.textAlign='center'; }
-    ctx.font='14px system-ui'; ctx.fillStyle='#fffc'; ctx.fillText(`Próximo campo em ${matchInfo.im}s`, W/2, H/2+60); }
+    ctx.font='14px system-ui'; ctx.fillStyle='#fffc'; ctx.fillText(`Escolha revanche ou sair · ${matchInfo.im}s`, W/2, H/2+60); }
   if (roundBanner && (roundBanner.life-=dt)>0){ ctx.globalAlpha=Math.min(1,roundBanner.life); ctx.font='bold 40px system-ui'; ctx.fillStyle='#fff';
     ctx.fillText(roundBanner.txt.toUpperCase(),W/2,H*.3); ctx.font='15px system-ui'; ctx.fillStyle='#c9d97a'; ctx.fillText(roundBanner.sub||'',W/2,H*.3+26); ctx.globalAlpha=1; }
   ctx.textAlign='left'; ctx.font='11px system-ui'; ctx.fillStyle='#fff7'; ctx.fillText('Esc: sair da partida', 20, H-124);
@@ -571,6 +590,139 @@ function tocarTrilha(n){ MUSIC.trocar(MUSIC.lista[n % MUSIC.lista.length]); MUSI
 function trocarMusica(){ musicaOn = !musicaOn; localStorage.musica = musicaOn ? '1' : '0'; aplicarSom(); }
 musBtn.onclick = trocarMusica;
 addEventListener('keydown', e => { if (e.code==='KeyN' && ws && ws.readyState===1 && document.activeElement.tagName!=='INPUT') trocarMusica(); });
+// ---------- trocar arma ----------
+var trocaN = 0;
+function trocarArma(){ trocaN++; }
+addEventListener('wheel', e => { if (ws && ws.readyState===1 && Math.abs(e.deltaY) > 20) trocarArma(); }, {passive:true});
+
+// ---------- fim da rodada: revanche ou sair ----------
+var votei = false, fimFoto = [];
+const fimBox = document.getElementById('fimBox');
+function serieTxt(){
+  const sr = matchInfo.serie || {}, n = matchInfo.rod || 0; if (n < 2) return '';
+  return `Série de ${n} rodadas: ` + Object.entries(sr).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${v}`).join(' · ');
+}
+function mostrarFim(){
+  const aberto = matchInfo.im > 0 && ws && ws.readyState===1;
+  fimBox.style.display = aberto ? 'flex' : 'none'; if (!aberto) return;
+  document.getElementById('fimTit').textContent = matchInfo.w==='Empate' ? 'Empate!' : `${matchInfo.w} venceu!`;
+  document.getElementById('fimSub').textContent = `Rodada ${matchInfo.rod} · quer revanche? Vai para outro mapa.`;
+  document.getElementById('fimSerie').textContent = serieTxt();
+  const rb = document.getElementById('revBtn'); rb.className = votei ? 'ok' : ''; rb.textContent = votei ? '✔ Revanche pedida' : '🔁 Revanche (✕)';
+  document.getElementById('fimVotos').textContent = `${matchInfo.votos.length} de ${matchInfo.hum.length} pediram revanche · ${matchInfo.im}s`;
+}
+document.getElementById('revBtn').onclick = () => { if (!votei && ws && ws.readyState===1){ votei = true; ws.send(JSON.stringify({t:'revanche'})); } };
+document.getElementById('fimSair').onclick = () => { if (ws){ ws.onclose = null; try{ ws.close(); }catch{} } MUSIC.stop(); mostrarPoster(); };
+
+// ---------- pôster final: o melhor no pódio, sob o holofote; os outros atrás ----------
+function mostrarPoster(){
+  fimBox.style.display = 'none';
+  const lista = fimFoto.filter(p=>p.name).sort((a,b)=> b.k-a.k || a.d-b.d);
+  if (!lista.length){ document.getElementById('entrada').style.display='flex'; atualizarSalas(); return; }
+  const pc = document.getElementById('poster'); const PW2 = pc.width = Math.min(1000, W), PH2 = pc.height = Math.min(620, H);
+  const c2 = pc.getContext('2d'), u = Math.min(PW2/1000, PH2/620), cxp = PW2/2;
+  const sr = matchInfo.serie || {}, rod = matchInfo.rod || 1, times = ROOM && ROOM.mode==='times';
+  const top = lista[0], cor = top.color || '#8fcf4f';
+  const pl = (n,a,b) => `${n} ${n===1?a:b}`;
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,PW2,PH2);
+  // fundo: noite azul-petróleo com raios de luz e a cor do campeão
+  let g = ctx.createLinearGradient(0,0,0,PH2); g.addColorStop(0,'#0d1420'); g.addColorStop(.6,'#070a10'); g.addColorStop(1,'#020305'); ctx.fillStyle=g; ctx.fillRect(0,0,PW2,PH2);
+  const chao = PH2*.66;
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  for (let i=0;i<9;i++){ const a=-Math.PI/2+(i-4)*.2, w=.05+(i%3)*.02; g=ctx.createLinearGradient(cxp,chao,cxp+Math.cos(a)*PH2,chao+Math.sin(a)*PH2); g.addColorStop(0,'rgba(255,236,170,.22)'); g.addColorStop(1,'rgba(255,236,170,0)'); ctx.fillStyle=g;
+    ctx.beginPath(); ctx.moveTo(cxp,chao); ctx.lineTo(cxp+Math.cos(a-w)*1400,chao+Math.sin(a-w)*1400); ctx.lineTo(cxp+Math.cos(a+w)*1400,chao+Math.sin(a+w)*1400); ctx.fill(); }
+  g = ctx.createRadialGradient(cxp,chao-120*u,10,cxp,chao-120*u,380*u); g.addColorStop(0,cor+'aa'); g.addColorStop(.5,cor+'22'); g.addColorStop(1,'#0000'); ctx.fillStyle=g; ctx.fillRect(0,0,PW2,PH2);
+  ctx.restore();
+  // poeira no ar
+  for (let i=0;i<70;i++){ const x=(Math.sin(i*91.7)*.5+.5)*PW2, y=(Math.sin(i*37.3)*.5+.5)*chao, r=(i%4+1)*.7*u; ctx.fillStyle=`rgba(255,240,200,${.08+(i%5)*.04})`; ctx.beginPath(); ctx.arc(x,y,r,0,6.28); ctx.fill(); }
+  // chão: palco com reflexo
+  g = ctx.createLinearGradient(0,chao,0,PH2); g.addColorStop(0,'#1a2230'); g.addColorStop(1,'#05070a'); ctx.fillStyle=g; ctx.fillRect(0,chao,PW2,PH2-chao);
+  ctx.fillStyle='rgba(255,236,170,.25)'; ctx.fillRect(0,chao,PW2,1.5);
+  // pose de cada arma (a que ele mais usou para eliminar)
+  const POSE = { pistol:{a:-.12, inc:.03}, smg:{a:.55, inc:-.03}, ak:{a:.6, inc:-.04}, rifle:{a:.5, inc:-.03},
+    shotgun:{a:-.3, inc:.05}, sniper:{a:.18, inc:.02}, rojao:{a:-.22, inc:-.05}, chamas:{a:.38, inc:.04}, laser:{a:.45, inc:-.03, aura:1} };
+  const boneco = (p, x, pe, esc, ang, alpha=1, heroi=false) => {   // pe = linha dos pés
+    const w = p.top || (p.w !== 'pistol' ? p.w : 'pistol'), ps = POSE[w] || POSE.pistol, lado = Math.cos(ang) >= 0 ? 1 : -1;
+    const a = lado > 0 ? ps.a : Math.PI - ps.a;
+    const t = {...p, w, dual: w==='pistol' && p.dual, id:'poster'+p.name, x:-13, y:0, dead:false, jet: 0, inv:0, hit:0, ang:a, preview:true, gunScale:.62, react:{kind:'feliz', k:.5}};
+    ctx.save(); ctx.globalAlpha=alpha;
+    if (ps.aura){ ctx.save(); ctx.globalCompositeOperation='lighter'; const gg=ctx.createRadialGradient(x,pe-22*esc,2,x,pe-22*esc,34*esc); gg.addColorStop(0,'rgba(80,230,255,.55)'); gg.addColorStop(1,'rgba(80,230,255,0)'); ctx.fillStyle=gg; ctx.fillRect(x-40*esc,pe-60*esc,80*esc,70*esc); ctx.restore(); }
+    ctx.setTransform(esc,0,0,esc,x,pe-40*esc); ctx.translate(13,40); ctx.rotate(ps.inc*lado); ctx.translate(-13,-40);
+    ANIM.delete(t.id); drawSoldier(t,false);
+    // brilho na ponta da arma
+    if (false){ const bx = 13 + Math.cos(a)*30, by = 15 + Math.sin(a)*30; ctx.globalCompositeOperation='lighter';
+      const cc = ps.aura ? '120,240,255' : '255,190,80', rr = ps.chama ? 16 : 9; const gg=ctx.createRadialGradient(bx,by,0,bx,by,rr); gg.addColorStop(0,`rgba(${cc},.95)`); gg.addColorStop(1,`rgba(${cc},0)`); ctx.fillStyle=gg; ctx.beginPath(); ctx.arc(bx,by,rr,0,6.28); ctx.fill(); }
+    ctx.restore();
+  };
+  const podio = (x, w, h, txt, c1, c2c) => {
+    g = ctx.createLinearGradient(0,chao-h,0,chao); g.addColorStop(0,c1); g.addColorStop(1,c2c); ctx.fillStyle=g;
+    ctx.beginPath(); ctx.roundRect(x-w/2,chao-h,w,h,[8*u,8*u,0,0]); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(x-w/2+6*u,chao-h+3*u,w-12*u,2*u);
+    ctx.fillStyle='rgba(0,0,0,.35)'; ctx.font=`900 ${Math.round(h*.55)}px system-ui`; ctx.textAlign='center'; ctx.fillText(txt, x, chao-h*.22);
+    return chao-h;
+  };
+  // fila de trás (4º em diante), apagada, de corpo inteiro
+  const tras = lista.slice(3, 9);
+  tras.forEach((p,i)=>{ const lado = i%2 ? 1 : -1, k = Math.floor(i/2); boneco(p, cxp + lado*(400+k*85)*u, chao-6*u, 2.6*u, lado>0?Math.PI:0, .55); });
+  // pódio
+  const y2 = lista[1] ? podio(cxp-225*u, 150*u, 70*u, '2', '#d9dde3', '#6c7380') : 0;
+  const y3 = lista[2] ? podio(cxp+225*u, 150*u, 50*u, '3', '#e0a46a', '#7a4a22') : 0;
+  const y1 = podio(cxp, 190*u, 100*u, '1', '#ffe28a', '#a7731c');
+  if (lista[1]) boneco(lista[1], cxp-225*u, y2, 4*u, 0);
+  if (lista[2]) boneco(lista[2], cxp+225*u, y3, 4*u, Math.PI);
+  // holofote no campeão
+  ctx.save(); ctx.globalCompositeOperation='lighter'; g=ctx.createLinearGradient(0,0,0,y1); g.addColorStop(0,'rgba(255,245,210,0)'); g.addColorStop(1,'rgba(255,245,210,.22)'); ctx.fillStyle=g;
+  ctx.beginPath(); ctx.moveTo(cxp-30*u,0); ctx.lineTo(cxp+30*u,0); ctx.lineTo(cxp+110*u,y1); ctx.lineTo(cxp-110*u,y1); ctx.fill(); ctx.restore();
+  boneco(top, cxp, y1, 6*u, 0, 1, true);
+  const armaV = top.top || top.w; if (armaV && armaV!=='pistol' || top.top==='pistol'){ ctx.textAlign='center'; ctx.font=`800 ${12*u|0}px system-ui`; const tx = `COM ${(top.dual && armaV==='pistol' ? '2 PISTOLAS' : NAMES[armaV]||'').toUpperCase()}`; const tw = ctx.measureText(tx).width+24*u; ctx.fillStyle='#000a'; ctx.beginPath(); ctx.roundRect(cxp-tw/2,y1+14*u,tw,24*u,12*u); ctx.fill(); ctx.fillStyle='#ffe28a'; ctx.fillText(tx,cxp,y1+30*u); }
+  // vinheta
+  g = ctx.createRadialGradient(cxp,PH2*.5,PH2*.35,cxp,PH2*.5,PH2*.95); g.addColorStop(0,'#0000'); g.addColorStop(1,'#000c'); ctx.fillStyle=g; ctx.fillRect(0,0,PW2,PH2);
+  // títulos
+  ctx.textAlign='center';
+  ctx.font=`800 ${17*u|0}px system-ui`; ctx.fillStyle='#ffe28a'; ctx.letterSpacing = '6px';
+  ctx.fillText(times ? (matchInfo.w==='Empate' ? 'EMPATE' : matchInfo.w.toUpperCase()+' VENCEU') : 'MVP DA PARTIDA', cxp, 34*u);
+  ctx.letterSpacing = '0px';
+  ctx.fillStyle='rgba(255,226,138,.5)'; ctx.fillRect(cxp-200*u,28*u,80*u,1); ctx.fillRect(cxp+120*u,28*u,80*u,1);
+  // nome do campeão, dourado com contorno
+  const fs = Math.min(80*u, PW2*.9/Math.max(6, top.name.length*.62));
+  ctx.font=`900 ${fs|0}px system-ui`; ctx.lineJoin='round';
+  ctx.lineWidth=8*u; ctx.strokeStyle='rgba(0,0,0,.65)'; ctx.strokeText(top.name.toUpperCase(), cxp, chao+92*u);
+  g = ctx.createLinearGradient(0,chao+92*u-fs,0,chao+92*u); g.addColorStop(0,'#fff7d6'); g.addColorStop(.55,'#ffd25a'); g.addColorStop(1,'#c88a1e'); ctx.fillStyle=g; ctx.fillText(top.name.toUpperCase(), cxp, chao+92*u);
+  // selos com os números
+  const selos = [[top.k, top.k===1?'ELIMINAÇÃO':'ELIMINAÇÕES'], [top.d, top.d===1?'MORTE':'MORTES']];
+  if (rod > 1){ const v = sr[top.name] || 0; selos.push([`${v}–${rod-v}`, 'NA SÉRIE']); }
+  const sw = 140*u, gap = 12*u, x0 = cxp - (selos.length*sw + (selos.length-1)*gap)/2, sy = chao+112*u;
+  selos.forEach(([n,l],i)=>{ const x=x0+i*(sw+gap); ctx.fillStyle='rgba(255,255,255,.07)'; ctx.strokeStyle='rgba(255,226,138,.35)'; ctx.lineWidth=1; ctx.beginPath(); ctx.roundRect(x,sy,sw,52*u,12*u); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font=`900 ${24*u|0}px system-ui`; ctx.fillText(String(n), x+sw/2, sy+26*u); ctx.fillStyle='#fff9'; ctx.font=`700 ${11*u|0}px system-ui`; ctx.fillText(l, x+sw/2, sy+43*u); });
+  // nomes do 2º e 3º sobre o pódio
+  const etiqueta = (p, x, pos) => { if (!p) return; ctx.font=`800 ${15*u|0}px system-ui`; ctx.fillStyle='#fff'; ctx.fillText(p.name, x, chao+26*u);
+    ctx.font=`600 ${11*u|0}px system-ui`; ctx.fillStyle='#fffa'; const v = sr[p.name]||0; ctx.fillText(`${pos}º · ${pl(p.k,'elim.','elim.')} · ${pl(p.d,'morte','mortes')}${rod>1?` · série ${v}–${rod-v}`:''}`, x, chao+42*u); };
+  etiqueta(lista[1], cxp-225*u, 2); etiqueta(lista[2], cxp+225*u, 3);
+  if (tras.length){ ctx.font=`600 ${11*u|0}px system-ui`; ctx.fillStyle='#fff8'; ctx.fillText(tras.map((p,i)=>`${i+4}º ${p.name} · ${p.k}`).join('     '), cxp, PH2-14*u); }
+  ctx.restore();
+  c2.clearRect(0,0,PW2,PH2); c2.drawImage(cv,0,0,PW2,PH2,0,0,PW2,PH2);
+  document.getElementById('posterBox').style.display='flex';
+}
+document.getElementById('posterOk').onclick = () => { document.getElementById('posterBox').style.display='none'; document.getElementById('entrada').style.display='flex'; atualizarSalas(); };
+// vinheta de ação no fim da partida (no lugar do meme)
+var fanCtx = null;
+function fanfarra(venci){
+  if (muted) return;
+  const A = fanCtx = fanCtx || new (window.AudioContext||window.webkitAudioContext)(), t0 = A.currentTime + .05;
+  const out = A.createGain(); out.gain.value = .22; const comp = A.createDynamicsCompressor(); out.connect(comp); comp.connect(A.destination);
+  const nota = (f, t, d, tipo='sawtooth', v=.5) => { const o=A.createOscillator(), g=A.createGain(), fl=A.createBiquadFilter(); o.type=tipo; o.frequency.value=f; fl.type='lowpass'; fl.frequency.value=2600;
+    g.gain.setValueAtTime(0,t0+t); g.gain.linearRampToValueAtTime(v,t0+t+.015); g.gain.exponentialRampToValueAtTime(.001,t0+t+d); o.connect(fl); fl.connect(g); g.connect(out); o.start(t0+t); o.stop(t0+t+d+.05); };
+  const bumbo = t => { const o=A.createOscillator(), g=A.createGain(); o.frequency.setValueAtTime(140,t0+t); o.frequency.exponentialRampToValueAtTime(40,t0+t+.25); g.gain.setValueAtTime(1,t0+t); g.gain.exponentialRampToValueAtTime(.001,t0+t+.3); o.connect(g); g.connect(out); o.start(t0+t); o.stop(t0+t+.35); };
+  const caixa = t => { const b=A.createBuffer(1,A.sampleRate*.2,A.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length)**2; const s=A.createBufferSource(), g=A.createGain(); s.buffer=b; g.gain.value=.5; s.connect(g); g.connect(out); s.start(t0+t); };
+  const acorde = (fs, t, d) => fs.forEach(f => { nota(f,t,d); nota(f*2,t,d,'square',.18); });
+  if (venci){   // vitória: subida de metais e batida forte
+    [0,.15,.3].forEach(t=>{ bumbo(t); caixa(t); }); acorde([196,247,294],0,.14); acorde([196,247,294],.15,.14);
+    acorde([220,277,330],.3,.14); bumbo(.45); caixa(.45); acorde([262,330,392],.45,1.4); nota(65,.45,1.4,'sawtooth',.6);
+  } else {      // derrota: mesma pegada de ação, descendo
+    [0,.2].forEach(t=>{ bumbo(t); caixa(t); }); acorde([233,294,349],0,.18); acorde([208,262,311],.2,.18);
+    bumbo(.4); acorde([175,220,262],.4,1.3); nota(44,.4,1.3,'sawtooth',.6);
+  }
+}
 </script>
 <script src="gamepad.js"></script>
 </body>

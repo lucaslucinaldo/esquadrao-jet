@@ -303,6 +303,17 @@ const GUN_DEFS = {
     x.fillStyle='#111'; x.fillRect(12,3.5,4,1.5); x.fillRect(30,3.5,2,1.5);
     for(let i=0;i<5;i++){ x.fillStyle='rgba(0,0,0,.45)'; x.fillRect(24+i*2,7,1,3); } shine(x,9,5.5,25);
   }},
+  ak: { w:60, h:24, gx:22, gy:9, draw(x){
+    const madeira = (y0,y1) => { const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,'#b0662e'); g.addColorStop(1,'#6a3614'); return g; };
+    gunPath(x,[0,7,14,6,18,8,18,11,4,13,0,12]); x.fillStyle=madeira(6,13); x.fill(); edge(x);           // coronha de madeira
+    gunPath(x,[16,5,40,5,40,10,16,10]); x.fillStyle=metal(x,5,10,'#3c3f42'); x.fill(); edge(x);          // caixa da culatra
+    gunPath(x,[40,5.5,50,5.5,50,9,40,9]); x.fillStyle=madeira(5.5,9); x.fill(); edge(x);                // guarda-mão de madeira
+    gunPath(x,[50,6.5,59,6.5,59,8.3,50,8.3]); x.fillStyle=metal(x,6.5,8.3,'#2c2e30'); x.fill(); edge(x); // cano
+    gunPath(x,[44,3.6,52,3.6,52,5.5,44,5.5]); x.fillStyle='#2c2e30'; x.fill();                            // tubo de gás
+    gunPath(x,[28,10,34,10,37,20,33,23,30,15]); x.fillStyle=metal(x,10,23,'#45403a'); x.fill(); edge(x);   // carregador curvo
+    gunPath(x,[20,10,24,10,23,16,19,16]); x.fillStyle=polymer(x,10,16); x.fill(); edge(x);              // empunhadura
+    x.fillStyle='#111'; x.fillRect(56,4.6,1.4,2); shine(x,17,5.4,22);
+  }},
   rifle: { w:58, h:22, gx:20, gy:9, draw(x){
     gunPath(x,[0,6,12,5,14,7,14,11,4,13,0,12]); x.fillStyle=tanG(x,5,13); x.fill(); edge(x);           // coronha
     gunPath(x,[13,5,38,5,38,11,13,11]); x.fillStyle=metal(x,5,11); x.fill(); edge(x);                  // receptor
@@ -548,7 +559,10 @@ function drawSoldier(p, isMe){
   ctx.save(); ctx.translate(face*2,13); ctx.rotate(p.ang); if (face<0) ctx.scale(1,-1);
   plastic(-2.5,-2.6,9,5.2, hit ? '#fff' : armC, 2.4);
   ctx.strokeStyle=handC; ctx.lineWidth=2.4; ctx.beginPath(); ctx.arc(8.4,0,2.2,-Math.PI*.8,Math.PI*.8); ctx.stroke();
-  drawGun(p.w); ctx.restore();
+  if (p.gunScale){ ctx.translate(7,0); ctx.scale(p.gunScale,p.gunScale); ctx.translate(-7,0); }
+  drawGun(p.w);
+  if (p.dual && p.w==='pistol'){ ctx.translate(-5,4); ctx.globalAlpha*=.9; drawGun('pistol'); }   // duas pistolas
+  ctx.restore();
   }
   ctx.restore();
   if (p.preview) return;

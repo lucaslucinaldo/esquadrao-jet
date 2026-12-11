@@ -10,6 +10,7 @@ const TICK = 30, DT = 1 / TICK;
 const WEAPONS = {
   pistol:  { dmg: 18, rate: 0.32, speed: 1500, spread: 0.03, pellets: 1, ammo: Infinity, life: 0.7 },
   smg:     { dmg: 9,  rate: 0.07, speed: 1500, spread: 0.10, pellets: 1, ammo: 70, life: 0.6 },
+  ak:      { dmg: 19, rate: 0.115, speed: 1900, spread: 0.05, pellets: 1, ammo: 40, life: 0.8 },
   rifle:   { dmg: 16, rate: 0.13, speed: 1800, spread: 0.04, pellets: 1, ammo: 45, life: 0.8 },
   shotgun: { dmg: 11, rate: 0.85, speed: 1300, spread: 0.28, pellets: 7, ammo: 12, life: 0.35 },
   sniper:  { dmg: 85, rate: 1.3,  speed: 3000, spread: 0.0,  pellets: 1, ammo: 6, life: 1.2 },
@@ -18,11 +19,12 @@ const WEAPONS = {
   rojao:   { dmg: 0,  rate: 1.0,  speed: 950,  spread: 0.0,  pellets: 1, ammo: 3, life: 2.2, rocket: true },
   chamas:  { dmg: 2.5,  rate: 0.05, speed: 620,  spread: 0.14, pellets: 2, ammo: 5 * 32, life: 0.42, flame: true },
 };
+const FORCA = { pistol: 0, smg: 2, shotgun: 3, rifle: 3, ak: 4, chamas: 4, sniper: 5, rojao: 5, laser: 9 };
 const TRILHAS = 5;   // trilhas do jogo (public/music.js): uma sorteada por partida
 function sortearTrilha(R) { let t; do { t = Math.floor(Math.random() * TRILHAS); } while (t === R.track && TRILHAS > 1); R.track = t; }
 const LASER_SHOT = 0.08, LASER_RECHARGE = 0.45;   // rajada de ~1,5 s; parou, enche de novo em ~2 s
 const PW = 26, PH = 44, MAXHP = 100, MAXFUEL = 1;
-const LOOT = ['smg', 'smg', 'rifle', 'rifle', 'shotgun', 'shotgun', 'sniper', 'grenades', 'grenades', 'grenades', 'chamas', 'rojao'];
+const LOOT = ['pistol', 'smg', 'ak', 'ak', 'rifle', 'shotgun', 'shotgun', 'sniper', 'grenades', 'grenades', 'grenades', 'chamas', 'rojao'];
 const TEAM_COLORS = { A: '#5f8f2f', B: '#d9822b' };
 const FFA_COLORS = ['#6b8f3a', '#b5651d', '#3e6e8f', '#8f3e5a', '#c9a227', '#5a8f7b', '#7a5a9f', '#9f4a3a', '#4f7fa0', '#a06a4f'];
 const BOT_NAMES = ['Falcão', 'Cobra', 'Lobo', 'Tigre', 'Raio', 'Sombra', 'Gavião', 'Pantera', 'Trovão', 'Coruja', 'Jaguar', 'Fera', 'Onça', 'Tatu'];
@@ -87,6 +89,15 @@ function respawnPickup(R, pk) {
   pk.w = w;
 }
 
+// arma largada no chão (troca ou morte): fica 25 s com a munição que sobrou
+function largarPrincipal(R, p, x, y) {
+  const w = p.weapon !== 'pistol' ? p.weapon : p.alt ? p.alt.w : null; if (!w) return;
+  const ammo = p.weapon === w ? p.ammo : p.alt.ammo;
+  if (w === 'laser') { p.weapon = 'laser'; dropLaser(R, p); p.alt = null; return; }
+  p.weapon = 'pistol'; p.ammo = Infinity; p.alt = null;
+  if (!(ammo > 0)) return;
+  R.pickups.push({ id: 1000 + (R.dropId = (R.dropId || 0) + 1), w, x: x ?? p.x + PW / 2, y: y ?? p.y + PH - 20, alive: true, drop: true, ammo, ttl: 25, t: Infinity });
+}
 // laser único: fica no mapa até alguém pegar; se o dono morrer ou trocar de arma, cai ali mesmo
 function placeLaser(R, x, y) {
   let L = R.pickups.find(p => p.w === 'laser');
@@ -98,6 +109,7 @@ function placeLaser(R, x, y) {
   L.x = x; L.y = y; L.alive = true; L.t = Infinity; L.holder = 0;
 }
 function dropLaser(R, p) {
+  if (p.alt && p.alt.w === 'laser') { p.alt = null; p.weapon = 'laser'; }
   if (p.weapon !== 'laser') return;
   p.weapon = 'pistol'; p.ammo = Infinity;
   placeLaser(R, p.x + PW / 2, p.y + PH - 20);
@@ -119,7 +131,7 @@ function spawn(R, p) {
     if (score > bd) { bd = score; best = s; }
   }
   Object.assign(p, { x: best[0] - PW / 2, y: best[1] - PH, vx: 0, vy: 0, hp: MAXHP, fuel: MAXFUEL, dead: false,
-    weapon: 'pistol', ammo: Infinity, cd: 0, gren: 3, gcd: 0, inv: 1.5, calm: 0, burn: 0, input: { ang: p.team === 'B' ? Math.PI : 0 } });
+    weapon: 'pistol', ammo: Infinity, alt: null, dual: false, cd: 0, gren: 3, gcd: 0, inv: 1.5, calm: 0, burn: 0, input: { ang: p.team === 'B' ? Math.PI : 0 } });
   if (p.bot) p.ai = newAI();
 }
 function damage(R, p, dmg, by, how) {
@@ -129,9 +141,9 @@ function damage(R, p, dmg, by, how) {
   p.hp -= dmg; p.hitT = 0.15; p.calm = 0;
   if (p.bot && k && k !== p && p.ai) { p.ai.target = k; p.ai.react = Math.min(p.ai.react, 0.25); }
   if (p.hp <= 0) {
-    dropLaser(R, p);
+    largarPrincipal(R, p);
     p.dead = true; p.respawn = 3; p.deaths++;
-    if (k && k !== p) { k.kills++; if (R.mode === 'times') R.score[k.team]++; }
+    if (k && k !== p) { k.kills++; k.armas = k.armas || {}; k.armas[k.weapon] = (k.armas[k.weapon] || 0) + 1; if (R.mode === 'times') R.score[k.team]++; }
     else if (k === p) p.kills = Math.max(0, p.kills - 1);
     R.events.push({ t: 'kill', k: k ? k.name : '?', v: p.name, how, kid: k ? k.id : 0, vid: p.id, x: Math.round(p.x + PW / 2), y: Math.round(p.y + PH / 2) });
   }
@@ -207,8 +219,10 @@ function botThink(R, b) {
     else { goalX = cx + ai.strafe * 220; goalY = ty - 40 + (Math.random() < .3 ? -80 : 0); } // de perto: dança e continua atirando
   }
   // só de pistola e arma perto: passa pegando
-  const near = R.pickups.filter(p => p.alive).sort((a, c) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(c.x - cx, c.y - cy))[0];
-  if (near && (!T || (b.weapon === 'pistol' && !vis && Math.hypot(near.x - cx, near.y - cy) < 350))) { goalX = near.x; goalY = near.y; }
+  const principal = b.weapon !== 'pistol' ? b.weapon : b.alt ? b.alt.w : null;
+  const serve = pk => pk.w === 'grenades' ? b.gren < 3 : pk.w === 'pistol' ? !b.dual : !principal || FORCA[pk.w] > FORCA[principal];
+  const near = R.pickups.filter(p => p.alive && serve(p)).sort((a, c) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(c.x - cx, c.y - cy))[0];
+  if (near && (!T || (!principal && !vis && Math.hypot(near.x - cx, near.y - cy) < 350))) { goalX = near.x; goalY = near.y; }
   if (goalX === undefined) {
     if (!ai.wander || (ai.wanderT -= DT) <= 0) { ai.wander = [80 + Math.random() * (R.map.w - 160), 200 + Math.random() * (R.map.h - 400)]; ai.wanderT = 4; }
     [goalX, goalY] = ai.wander;
@@ -272,7 +286,7 @@ function stepPlayer(R, p) {
     if (p.lock && p.bat >= 0.5) p.lock = false;
   }
   if (i.fire && p.cd <= 0 && !(W.battery && (p.lock || (p.bat ?? 1) < LASER_SHOT))) {
-    p.cd = W.rate;
+    p.cd = W.rate * (p.weapon === 'pistol' && p.dual ? 0.55 : 1);
     if (W.battery) { p.bat = (p.bat ?? 1) - LASER_SHOT; p.lastShot = 0; if (p.bat < LASER_SHOT) { p.lock = true; R.events.push({ t: 'overheat', id: p.id }); } }
     const cx = p.x + PW / 2, cy = p.y + 16;
     for (let k = 0; k < W.pellets; k++) {
@@ -282,7 +296,7 @@ function stepPlayer(R, p) {
     }
     if (!W.flame || (p.fs = (p.fs || 0) + 1) % 4 === 1) R.events.push({ t: 'shot', w: p.weapon, x: cx, y: cy, id: p.id });
     if (W.flame) p.ammo--;
-    if (p.ammo !== Infinity && (W.flame ? p.ammo : --p.ammo) <= 0) { p.weapon = 'pistol'; p.ammo = Infinity; }
+    if (p.ammo !== Infinity && (W.flame ? p.ammo : --p.ammo) <= 0) { p.weapon = 'pistol'; p.ammo = Infinity; p.alt = null; }
   }
   // granada: humano joga quando solta o G (gid muda), com a força carregada; robô joga com força média
   let throwPow = -1;
@@ -294,15 +308,34 @@ function stepPlayer(R, p) {
     R.events.push({ t: 'throw', id: p.id, x: p.x, y: p.y });
     R.grenades.push({ x: p.x + PW / 2, y: p.y + 14, vx: Math.cos(i.ang) * speed + p.vx * 0.5, vy: Math.sin(i.ang) * speed + p.vy * 0.3, o: p.id, fuse: 2.2 });
   }
+  // trocar de arma (Q / △): em cima de uma arma do chão, troca pela dela; senão alterna entre a principal e a pistola
+  const querTrocar = !p.bot && i.sw !== undefined && i.sw !== p.lastSw; if (querTrocar) p.lastSw = i.sw;
+  let pegouTroca = false;
   for (const pk of R.pickups) {
     if (!pk.alive) continue;
     if (Math.abs(p.x + PW / 2 - pk.x) < 30 && Math.abs(p.y + PH / 2 - pk.y) < 40) {
-      if (pk.w === 'grenades') { pk.alive = false; pk.t = 8 + Math.random() * 8; p.gren = 3; }
-      else if (pk.w === p.weapon && pk.w !== 'laser') { if (p.ammo === WEAPONS[pk.w].ammo) continue; pk.alive = false; pk.t = 8 + Math.random() * 8; p.ammo = WEAPONS[pk.w].ammo; }
-      else if (pk.w === 'laser') { if (p.weapon === 'laser') continue; pk.alive = false; pk.holder = p.id; p.weapon = 'laser'; p.ammo = Infinity; p.bat = 1; p.lock = false; }
-      else { dropLaser(R, p); pk.alive = false; pk.t = 8 + Math.random() * 8; p.weapon = pk.w; p.ammo = WEAPONS[pk.w].ammo; }
+      const principal = p.weapon !== 'pistol' ? p.weapon : p.alt ? p.alt.w : null;
+      let pega = false;
+      if (pk.w === 'grenades') { if (p.gren >= 3) continue; pega = true; p.gren = 3; }
+      else if (pk.w === 'pistol') { if (p.dual) continue; pega = true; p.dual = true; }
+      else if (pk.w === principal) {   // mesma arma: só recarrega se estiver faltando
+        const cheio = WEAPONS[pk.w].ammo; const atual = p.weapon === pk.w ? p.ammo : p.alt.ammo;
+        if (pk.w === 'laser' || atual >= cheio) continue; pega = true; if (p.weapon === pk.w) p.ammo = cheio; else p.alt.ammo = cheio;
+      }
+      else if (!principal || (!pegouTroca && (querTrocar || (p.bot && FORCA[pk.w] > FORCA[principal])))) {   // sem arma principal: pega; com arma: só se apertar trocar
+        if (principal) largarPrincipal(R, p, pk.x, pk.y);
+        pega = true; pegouTroca = true; p.alt = null; p.weapon = pk.w;
+        p.ammo = pk.ammo !== undefined ? pk.ammo : WEAPONS[pk.w].ammo;
+        if (pk.w === 'laser') { pk.holder = p.id; p.ammo = Infinity; p.bat = 1; p.lock = false; }
+      }
+      if (!pega) continue;
+      pk.alive = false; pk.t = pk.drop ? Infinity : pk.w === 'laser' ? Infinity : 8 + Math.random() * 8; if (pk.drop) pk.gone = true;
       R.events.push({ t: 'pick', id: p.id, w: pk.w });
     }
+  }
+  if (querTrocar && !pegouTroca) {
+    if (p.weapon !== 'pistol') { p.alt = { w: p.weapon, ammo: p.ammo }; p.weapon = 'pistol'; p.ammo = Infinity; }
+    else if (p.alt) { p.weapon = p.alt.w; p.ammo = p.alt.ammo; p.alt = null; }
   }
   if (p.y > R.map.h + 200) damage(R, p, 999, p.id, 'queda');
 }
@@ -434,19 +467,28 @@ function endMatch(R) {
     const best = [...R.players.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
     R.winner = best ? best.name : '';
   }
-  R.inter = 8; R.bullets = []; R.grenades = [];
-  R.events.push({ t: 'end', w: R.winner, next: MAPS[(MAPS.indexOf(R.m) + 1) % MAPS.length].name });
+  R.rodada = (R.rodada || 0) + 1; R.serie = R.serie || {};
+  if (R.winner && R.winner !== 'Empate') R.serie[R.winner] = (R.serie[R.winner] || 0) + 1;
+  R.inter = VOTO_SECS; R.votos = new Set(); R.bullets = []; R.grenades = [];
+  R.events.push({ t: 'end', w: R.winner });
 }
-function nextArena(R) {
-  R.m = MAPS[(MAPS.indexOf(R.m) + 1) % MAPS.length];
+function nextArena(R) {   // revanche: outro mapa, sorteado
+  const outros = MAPS.filter(m => m !== R.m); R.m = outros[Math.floor(Math.random() * outros.length)];
   R.map = { w: R.m.w, h: R.m.h, id: R.m.id, name: R.m.name }; R.rects = R.m.rects;
   R.score = { A: 0, B: 0 }; R.left = R.duration; R.winner = ''; sortearTrilha(R);
+  R.pickups = R.pickups.filter(pk => !pk.drop);
   for (const pk of R.pickups) if (!pk.special) respawnPickup(R, pk);
-  for (const p of R.players.values()) { p.kills = 0; p.deaths = 0; spawn(R, p); }
+  for (const p of R.players.values()) { p.kills = 0; p.deaths = 0; p.armas = {}; spawn(R, p); }
   placeLaser(R);
   const msg = JSON.stringify({ t: 'map', map: R.map, rects: R.rects, room: roomInfo(R), music: R.track });
   for (const p of R.players.values()) if (!p.bot && p.ws.readyState === 1) p.ws.send(msg);
 }
+
+function armaTop(p) { let m = '', n = 0; for (const w in p.armas || {}) if (p.armas[w] > n) { n = p.armas[w]; m = w; } return m; }
+function despedir(R, p) {   // manda de volta para a tela inicial
+  if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'bye' }));
+}
+const VOTO_SECS = 20;
 
 // ---------- laço ----------
 function tickRoom(R) {
@@ -454,20 +496,28 @@ function tickRoom(R) {
     if (humans(R).length >= R.capacity) R.wait = Math.min(R.wait, 3);
     if ((R.wait -= DT) <= 0) { R.wait = 0; R.left = R.duration; for (const p of R.players.values()) spawn(R, p); R.events.push({ t: 'go' }); }
   }
-  if (R.inter > 0) { if ((R.inter -= DT) <= 0) nextArena(R); }
+  if (R.inter > 0) {   // fim da rodada: cada um escolhe Revanche ou Sair
+    const hs = humans(R), todos = hs.length && hs.every(p => R.votos.has(p.id));
+    if ((R.inter -= DT) <= 0 || todos) {
+      R.inter = 0;
+      if (R.votos.size) { for (const p of hs) if (!R.votos.has(p.id)) despedir(R, p); nextArena(R); R.events.push({ t: 'go' }); }
+      else { for (const p of hs) despedir(R, p); rooms.delete(R.id); return; }
+    }
+  }
   else if (R.wait <= 0) { if ((R.left -= DT) <= 0) endMatch(R); }
   if (R.inter <= 0 && R.wait <= 0) for (const p of R.players.values()) stepPlayer(R, p);
   stepBullets(R); stepGrenades(R);
-  for (const pk of R.pickups) if (!pk.alive && (pk.t -= DT) <= 0) respawnPickup(R, pk);
+  for (const pk of R.pickups) { if (pk.drop && pk.alive && (pk.ttl -= DT) <= 0) pk.gone = true; else if (!pk.drop && !pk.alive && (pk.t -= DT) <= 0) respawnPickup(R, pk); }
+  if (R.pickups.some(pk => pk.gone)) R.pickups = R.pickups.filter(pk => !pk.gone);
   const snap = JSON.stringify({
     t: 'state',
     p: [...R.players.values()].map(p => [p.id, Math.round(p.x), Math.round(p.y), +p.input.ang.toFixed(2), p.hp | 0,
       +p.fuel.toFixed(2), p.dead ? 1 : 0, p.jet ? 1 : 0, p.weapon, p.weapon === 'laser' ? Math.round((p.bat ?? 1) * 100) + (p.lock ? 1000 : 0) : p.ammo === Infinity ? -1 : p.weapon === 'chamas' ? Math.ceil(p.ammo / 32) : p.ammo, p.gren, p.kills, p.deaths,
-      p.inv > 0 ? 1 : 0, p.burn > 0 ? 2 : p.hitT > 0 ? 1 : 0, p.dead ? Math.ceil(p.respawn) : 0, p.color, p.name, p.team, p.bot ? 1 : 0, p.look]),
+      p.inv > 0 ? 1 : 0, p.burn > 0 ? 2 : p.hitT > 0 ? 1 : 0, p.dead ? Math.ceil(p.respawn) : 0, p.color, p.name, p.team, p.bot ? 1 : 0, p.look, p.alt ? p.alt.w : '', p.dual ? 1 : 0, armaTop(p)]),
     b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60), b.w === 'laser' ? 1 : b.rocket ? 2 : b.flame ? 3 : 0, b.flame ? +(0.42 - b.life).toFixed(2) : 0]),
     g: R.grenades.map(g => [Math.round(g.x), Math.round(g.y)]),
     k: R.pickups.filter(p => p.alive).map(p => [p.id, p.x, p.y, p.w]),
-    e: R.events, s: R.score, r: Math.max(0, Math.ceil(R.left)), im: Math.ceil(R.inter), w: R.winner, wt: Math.ceil(R.wait), host: R.host, hum: humans(R).map(p => p.name), cap: R.capacity,
+    e: R.events, s: R.score, r: Math.max(0, Math.ceil(R.left)), im: Math.ceil(R.inter), w: R.winner, wt: Math.ceil(R.wait), host: R.host, rod: R.rodada || 0, serie: R.serie || {}, votos: R.votos ? [...R.votos] : [], hum: humans(R).map(p => p.name), cap: R.capacity,
   });
   R.events = [];
   for (const p of R.players.values()) if (!p.bot && p.ws.readyState === 1) p.ws.send(snap);
@@ -502,9 +552,11 @@ wss.on('connection', ws => {
       balance(R);
       ws.send(JSON.stringify({ t: 'hello', id: p.id, map: R.map, rects: R.rects, room: roomInfo(R), music: R.track }));
       R.events.push({ t: 'join', n: name });
+    } else if (m.t === 'revanche' && p && R && R.inter > 0) { R.votos.add(p.id);
     } else if (m.t === 'start' && p && R && R.host === p.id && R.wait > 0) { R.wait = Math.min(R.wait, 3);
     } else if (m.t === 'in' && p) {
-      p.input = { l: !!m.l, r: !!m.r, mx: Math.max(-1, Math.min(1, Number(m.mx) || 0)), u: Math.max(0, Math.min(1, Number(m.u) || 0)), fire: !!m.f, gid: m.gid | 0, gp: Number(m.gp) || 0, ang: Number(m.a) || 0 };
+      p.input = { l: !!m.l, r: !!m.r, mx: Math.max(-1, Math.min(1, Number(m.mx) || 0)), u: Math.max(0, Math.min(1, Number(m.u) || 0)), fire: !!m.f, gid: m.gid | 0, gp: Number(m.gp) || 0, ang: Number(m.a) || 0, sw: m.sw | 0 };
+      if (p.lastSw === undefined) p.lastSw = m.sw | 0;
       if (p.lastGid === undefined) p.lastGid = m.gid | 0;
     }
   });
