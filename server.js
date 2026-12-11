@@ -198,11 +198,11 @@ function stepPlayer(R, p) {
   p.calm = (p.calm || 0) + DT;
   if (p.calm > 4 && p.hp < MAXHP) p.hp = Math.min(MAXHP, p.hp + 12 * DT);
   p.inv = Math.max(0, p.inv - DT); p.cd -= DT; p.gcd -= DT; p.hitT = Math.max(0, (p.hitT || 0) - DT);
-  const dir = (i.r ? 1 : 0) - (i.l ? 1 : 0);
+  const dir = Math.max(-1, Math.min(1, (i.r ? 1 : 0) - (i.l ? 1 : 0) + (i.mx || 0)));
   p.vx += (dir * 330 - p.vx) * Math.min(1, (p.ground ? 14 : 5) * DT);
   p.vy += 1500 * DT;
   p.jet = false;
-  if (i.u && p.fuel > 0) { p.vy -= 2700 * DT; p.fuel -= DT * 0.55; p.jet = true; if (p.vy < -520) p.vy = -520; }
+  if (i.u > 0 && p.fuel > 0) { p.vy -= 2700 * Math.min(1, i.u) * DT; p.fuel -= DT * 0.55; p.jet = true; if (p.vy < -520) p.vy = -520; }
   else if (p.ground) p.fuel = Math.min(MAXFUEL, p.fuel + DT * 0.9);
   else p.fuel = Math.min(MAXFUEL, p.fuel + DT * 0.12);
   if (p.vy > 900) p.vy = 900;
@@ -419,7 +419,7 @@ wss.on('connection', ws => {
       ws.send(JSON.stringify({ t: 'hello', id: p.id, map: R.map, rects: R.rects, room: roomInfo(R) }));
       R.events.push({ t: 'join', n: name });
     } else if (m.t === 'in' && p) {
-      p.input = { l: !!m.l, r: !!m.r, u: !!m.u, fire: !!m.f, gid: m.gid | 0, gp: Number(m.gp) || 0, ang: Number(m.a) || 0 };
+      p.input = { l: !!m.l, r: !!m.r, mx: Math.max(-1, Math.min(1, Number(m.mx) || 0)), u: Math.max(0, Math.min(1, Number(m.u) || 0)), fire: !!m.f, gid: m.gid | 0, gp: Number(m.gp) || 0, ang: Number(m.a) || 0 };
       if (p.lastGid === undefined) p.lastGid = m.gid | 0;
     }
   });

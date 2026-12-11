@@ -64,6 +64,9 @@
   #ficar{background:#8fae3c;color:#11160d} #sair{background:#3a1f1a;color:#ffb3a3;border:1px solid #7a3a2e}
   #somBtn{position:fixed;left:20px;bottom:150px;z-index:40;display:none;padding:8px 12px;border-radius:12px;border:1px solid #ffffff30;background:rgba(10,14,8,.6);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   #somBtn:hover{background:rgba(30,40,22,.8)}
+  .padfoco{outline:3px solid #e9f59a !important;outline-offset:3px;box-shadow:0 0 0 6px #e9f59a33 !important}
+  #padAviso{position:fixed;top:18px;left:50%;transform:translate(-50%,-20px);opacity:0;transition:.3s;z-index:60;background:rgba(10,14,8,.85);color:#e9f59a;padding:10px 18px;border-radius:12px;font-weight:800;pointer-events:none}
+  #padAviso.vis{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
@@ -91,12 +94,12 @@
   <div class="row"><div class="qtd" id="qtd"></div><span id="qtdLabel"></span></div>
   <button class="criar" id="criar">CRIAR PARTIDA</button>
   <div class="ajuda">Vagas sem gente são preenchidas por robôs de nível médio. Quem entrar depois ocupa o lugar de um robô.<br>
-    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som</div>
+    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som<br>🎮 Controle PS/Xbox: analógico esquerdo anda · direito mira · <kbd>R2</kbd> atira · <kbd>L2</kbd>/<kbd>✕</kbd> jetpack · segure <kbd>R1</kbd> granada · touchpad placar · △ som · Options sair</div>
   </div>
 </div></div>
 <canvas id="c"></canvas>
 <button id="somBtn" title="Som (tecla M)"></button>
-<div id="sairBox"><div class="sairCard"><b>Sair da partida?</b><p>Se você sair, um robô entra no seu lugar.<br>A partida continua para os outros jogadores.</p>
+<div id="sairBox"><div class="sairCard"><b>Sair da partida?</b><p>Se você sair, um robô entra no seu lugar.<br>A partida continua para os outros jogadores.</p><small style="color:#9aa58a">No controle: ✕ escolhe · ◯ continua</small>
   <div class="sairBtns"><button id="ficar">Continuar jogando</button><button id="sair">Sair</button></div></div></div>
 <script src="visual.js"></script>
 <script src="lobby-art.js"></script>
@@ -210,7 +213,7 @@ function onState(m){
     if (e.t==='join') feed.unshift({txt:`${e.n} entrou`, life:3});
     if (e.t==='leave') feed.unshift({txt:`${e.n} saiu`, life:3});
     if (e.t==='spark' && Math.random()<.5) SFX.ric(e.x,e.y);
-    if (e.t==='blood'){ SFX.hit(e.x,e.y,e.v===myId); if (e.o===myId) SFX.hitMarker(); }
+    if (e.t==='blood'){ if (e.v===myId && typeof PAD!=='undefined') PAD.vibrar(.5,.6,140); SFX.hit(e.x,e.y,e.v===myId); if (e.o===myId) SFX.hitMarker(); }
     if (e.t==='shot') SFX.shot(e.w,e.x,e.y,e.id===myId);
     if (e.t==='throw') SFX.throwG(e.x,e.y);
     if (e.t==='pick' && e.id===myId) SFX.pick();
@@ -219,7 +222,7 @@ function onState(m){
       const venci = meuTime ? e.w===meuTime : (eu && e.w===eu.name); meme(venci ? 'venceu' : 'perdeu', true); }
     if (e.t==='spark') for(let i=0;i<4;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.25,c:'#ffd27a',s:2});
     if (e.t==='blood') for(let i=0;i<6;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.8)*260,life:.5,c:'#b3261e',s:3,g:1});
-    if (e.t==='boom'){ SFX.boom(e.x,e.y); shake = 14; for(let i=0;i<40;i++){const a=Math.random()*6.28,s=Math.random()*500; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6+Math.random()*.4,c:i%3?'#ff9a2e':'#5a5a52',s:4+Math.random()*6});} }
+    if (e.t==='boom'){ SFX.boom(e.x,e.y); shake = 14; { const eu = latest && latest.p.get(myId); if (eu && typeof PAD!=='undefined'){ const d = Math.hypot(eu.x-e.x, eu.y-e.y); if (d < 500) PAD.vibrar(1-d/600, .7, 280); } } for(let i=0;i<40;i++){const a=Math.random()*6.28,s=Math.random()*500; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6+Math.random()*.4,c:i%3?'#ff9a2e':'#5a5a52',s:4+Math.random()*6});} }
     if (e.t==='shot' && e.w==='sniper') shake = Math.max(shake,4);
   }
   feed = feed.slice(0,6);
@@ -327,16 +330,19 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 setInterval(() => {
   if (!ws || ws.readyState!==1 || !latest) return;
   const me = latest.p.get(myId); if (!me) return;
-  const a = Math.atan2(mouse.y + cam.y - (me.y+16), mouse.x + cam.x - (me.x+13));
-  // granada: segurar G (ou botão direito) carrega a força; soltar joga
-  if ((keys.KeyG || mouse.right) && !me.dead && me.gren <= 0 && !semGranadaAvisou){ semGranadaAvisou = true; meme('sem-granada'); }
-  if (!(keys.KeyG || mouse.right)) semGranadaAvisou = false;
-  const holding = !!(keys.KeyG || mouse.right) && !me.dead && me.gren > 0;
+  const pad = typeof PAD!=='undefined' && PAD.on ? PAD : null, usaPad = pad && pad.usando;
+  const a = usaPad ? pad.ang : Math.atan2(mouse.y + cam.y - (me.y+16), mouse.x + cam.x - (me.x+13));
+  const gren = keys.KeyG || mouse.right || (pad && pad.gren);
+  // granada: segurar G / botão direito / R1 carrega a força; soltar joga
+  if (gren && !me.dead && me.gren <= 0 && !semGranadaAvisou){ semGranadaAvisou = true; meme('sem-granada'); }
+  if (!gren) semGranadaAvisou = false;
+  const holding = !!gren && !me.dead && me.gren > 0;
   const now = performance.now();
   if (holding && gCharge.start === null) gCharge.start = now;
   if (!holding && gCharge.start !== null) { gCharge.id++; gCharge.pow = Math.min(1, (now - gCharge.start) / GRENADE_FULL_MS); gCharge.start = null; }
-  ws.send(JSON.stringify({t:'in', l:keys.KeyA||keys.ArrowLeft, r:keys.KeyD||keys.ArrowRight, u:keys.KeyW||keys.Space||keys.ArrowUp,
-    f:mouse.down, gid:gCharge.id, gp:+gCharge.pow.toFixed(2), a:+a.toFixed(3)}));
+  const jetTecla = keys.KeyW||keys.Space||keys.ArrowUp ? 1 : 0;
+  ws.send(JSON.stringify({t:'in', l:keys.KeyA||keys.ArrowLeft, r:keys.KeyD||keys.ArrowRight, mx: pad ? +pad.mx.toFixed(2) : 0,
+    u: Math.max(jetTecla, pad ? +pad.jet.toFixed(2) : 0), f: mouse.down || !!(pad && pad.fire), gid:gCharge.id, gp:+gCharge.pow.toFixed(2), a:+a.toFixed(3)}));
 }, 1000/30);
 
 // ---------- interpolação ----------
@@ -450,10 +456,13 @@ function drawHUD(ps, me, dt){
   feed.forEach((f,i)=>{ f.life-=dt; ctx.globalAlpha=Math.max(0,Math.min(1,f.life)); ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.font='bold 13px system-ui';
     ctx.fillText(f.txt + (f.how?`  [${f.how}]`:''), 20, 84+i*20); });
   feed = feed.filter(f=>f.life>0); ctx.globalAlpha=1;
-  // mira
+  // mira (com controle, fica na frente do boneco na direção do analógico)
+  let mx0 = mouse.x, my0 = mouse.y;
+  if (typeof PAD!=='undefined' && PAD.on && PAD.usando && me){ mx0 = me.x+13-cam.x + Math.cos(PAD.ang)*150; my0 = me.y+16-cam.y + Math.sin(PAD.ang)*150; }
+  { const mouse = {x:mx0, y:my0};
   ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(mouse.x,mouse.y,9,0,6.28);
   ctx.moveTo(mouse.x-15,mouse.y); ctx.lineTo(mouse.x-5,mouse.y); ctx.moveTo(mouse.x+5,mouse.y); ctx.lineTo(mouse.x+15,mouse.y);
-  ctx.moveTo(mouse.x,mouse.y-15); ctx.lineTo(mouse.x,mouse.y-5); ctx.moveTo(mouse.x,mouse.y+5); ctx.lineTo(mouse.x,mouse.y+15); ctx.stroke();
+  ctx.moveTo(mouse.x,mouse.y-15); ctx.lineTo(mouse.x,mouse.y-5); ctx.moveTo(mouse.x,mouse.y+5); ctx.lineTo(mouse.x,mouse.y+15); ctx.stroke(); }
   // placar completo (Tab)
   if (showBoard){
     const groups = ROOM && ROOM.mode==='times' ? [['VERDE','A','#8fcf4f'],['LARANJA','B','#ffa552']] : [['PLACAR','', '#c9d97a']];
@@ -470,5 +479,6 @@ function drawHUD(ps, me, dt){
 }
 requestAnimationFrame(frame);
 </script>
+<script src="gamepad.js"></script>
 </body>
 </html>
