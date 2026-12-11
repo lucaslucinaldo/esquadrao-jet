@@ -13,9 +13,13 @@ const WEAPONS = {
   rifle:   { dmg: 16, rate: 0.13, speed: 1800, spread: 0.04, pellets: 1, ammo: 45, life: 0.8 },
   shotgun: { dmg: 11, rate: 0.85, speed: 1300, spread: 0.28, pellets: 7, ammo: 12, life: 0.35 },
   sniper:  { dmg: 85, rate: 1.3,  speed: 3000, spread: 0.0,  pellets: 1, ammo: 6, life: 1.2 },
+  // especiais: laser é ÚNICO no mapa, infinito, com bateria que recarrega; rojão de fogo é raro, 3 tiros, explosão grande
+  laser:   { dmg: 30, rate: 0.11, speed: 4200, spread: 0.0,  pellets: 1, ammo: Infinity, life: 0.45, battery: true },
+  rojao:   { dmg: 0,  rate: 1.0,  speed: 950,  spread: 0.0,  pellets: 1, ammo: 3, life: 2.2, rocket: true },
 };
+const LASER_SHOT = 0.1, LASER_RECHARGE = 0.3;
 const PW = 26, PH = 44, MAXHP = 100, MAXFUEL = 1;
-const LOOT = ['smg', 'smg', 'rifle', 'rifle', 'shotgun', 'shotgun', 'sniper', 'grenades', 'grenades', 'grenades'];
+const LOOT = ['smg', 'smg', 'rifle', 'rifle', 'shotgun', 'shotgun', 'sniper', 'grenades', 'grenades', 'grenades', 'rojao'];
 const TEAM_COLORS = { A: '#5f8f2f', B: '#d9822b' };
 const FFA_COLORS = ['#6b8f3a', '#b5651d', '#3e6e8f', '#8f3e5a', '#c9a227', '#5a8f7b', '#7a5a9f', '#9f4a3a', '#4f7fa0', '#a06a4f'];
 const BOT_NAMES = ['Falcão', 'Cobra', 'Lobo', 'Tigre', 'Raio', 'Sombra', 'Gavião', 'Pantera', 'Trovão', 'Coruja', 'Jaguar', 'Fera', 'Onça', 'Tatu'];
@@ -33,6 +37,7 @@ function createRoom(cfg) {
   R.duration = +process.env.MATCH_SECS || 180; // 3 minutos
   R.left = R.duration; R.inter = 0; R.winner = '';
   for (let i = 0; i < 9; i++) { const pk = { id: i, alive: false, t: 0 }; R.pickups.push(pk); respawnPickup(R, pk); }
+  placeLaser(R);
   rooms.set(R.id, R); return R;
 }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v || a)); }
@@ -72,9 +77,26 @@ function randomSpot(R) {
 }
 function respawnPickup(R, pk) {
   const [x, y] = randomSpot(R); pk.x = x; pk.y = y; pk.alive = true;
-  const hasSniper = R.pickups.some(p => p !== pk && p.alive && p.w === 'sniper');
-  let w; do { w = LOOT[Math.floor(Math.random() * LOOT.length)]; } while (w === 'sniper' && hasSniper);
+  const has = w => R.pickups.some(p => p !== pk && p.alive && p.w === w);
+  let w; do { w = LOOT[Math.floor(Math.random() * LOOT.length)]; } while ((w === 'sniper' || w === 'rojao') && has(w));
   pk.w = w;
+}
+
+// laser único: fica no mapa até alguém pegar; se o dono morrer ou trocar de arma, cai ali mesmo
+function placeLaser(R, x, y) {
+  let L = R.pickups.find(p => p.w === 'laser');
+  if (!L) { L = { id: 99, w: 'laser', special: true }; R.pickups.push(L); }
+  if (x === undefined || y > R.map.h - 20 || x < 10 || x > R.map.w - 10) {
+    const top = R.m.spawns.reduce((a, b) => (b[1] < a[1] ? b : a)); [x, y] = randomSpot(R);
+    if (Math.random() < 0.5) { x = top[0]; y = top[1] - 26; }
+  }
+  L.x = x; L.y = y; L.alive = true; L.t = Infinity; L.holder = 0;
+}
+function dropLaser(R, p) {
+  if (p.weapon !== 'laser') return;
+  p.weapon = 'pistol'; p.ammo = Infinity;
+  placeLaser(R, p.x + PW / 2, p.y + PH - 20);
+  R.events.push({ t: 'laserdrop', id: p.id });
 }
 
 // nasce no ponto mais longe dos inimigos (times: cada lado começa na sua metade)
@@ -102,6 +124,7 @@ function damage(R, p, dmg, by, how) {
   p.hp -= dmg; p.hitT = 0.15; p.calm = 0;
   if (p.bot && k && k !== p && p.ai) { p.ai.target = k; p.ai.react = Math.min(p.ai.react, 0.25); }
   if (p.hp <= 0) {
+    dropLaser(R, p);
     p.dead = true; p.respawn = 3; p.deaths++;
     if (k && k !== p) { k.kills++; if (R.mode === 'times') R.score[k.team]++; }
     else if (k === p) p.kills = Math.max(0, p.kills - 1);
@@ -109,11 +132,44 @@ function damage(R, p, dmg, by, how) {
   }
 }
 
+// ---------- navegação dos robôs: caminho na grade (voando com jetpack) ----------
+const NG = 32;
+function navGrid(R) {
+  if (R.m._nav) return R.m._nav;
+  const cols = Math.ceil(R.map.w / NG), rows = Math.ceil(R.map.h / NG), free = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = c * NG + NG / 2 - PW / 2 - 3, y = r * NG + NG / 2 - PH / 2 - 3;
+    free[r * cols + c] = hitRect(R, x, y, PW + 6, PH + 6) ? 0 : 1;
+  }
+  return (R.m._nav = { cols, rows, free });
+}
+function navCell(N, x, y) {
+  let c = Math.max(0, Math.min(N.cols - 1, Math.floor(x / NG))), r = Math.max(0, Math.min(N.rows - 1, Math.floor(y / NG)));
+  if (N.free[r * N.cols + c]) return r * N.cols + c;
+  for (let d = 1; d < 6; d++) for (let dr = -d; dr <= d; dr++) for (let dc = -d; dc <= d; dc++) {
+    const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= N.rows || cc >= N.cols) continue;
+    if (N.free[rr * N.cols + cc]) return rr * N.cols + cc; }
+  return -1;
+}
+function navPath(R, x0, y0, x1, y1) {
+  const N = navGrid(R), s = navCell(N, x0, y0), g = navCell(N, x1, y1);
+  if (s < 0 || g < 0) return null;
+  const prev = new Int32Array(N.cols * N.rows).fill(-1); prev[s] = s; const q = [s]; let h = 0;
+  while (h < q.length) { const cur = q[h++]; if (cur === g) break;
+    const r = (cur / N.cols) | 0, c = cur % N.cols;
+    for (const [dr, dc] of [[0,1],[0,-1],[1,0],[-1,0]]) { const rr = r + dr, cc = c + dc;
+      if (rr < 0 || cc < 0 || rr >= N.rows || cc >= N.cols) continue; const n = rr * N.cols + cc;
+      if (prev[n] < 0 && N.free[n]) { prev[n] = cur; q.push(n); } } }
+  if (prev[g] < 0) return null;
+  const path = []; for (let n = g; n !== s; n = prev[n]) path.push(n); path.reverse();
+  return path.map(n => [(n % N.cols) * NG + NG / 2, ((n / N.cols) | 0) * NG + NG / 2]);
+}
+
 // ---------- robôs (nível médio) ----------
 function newAI() { return { react: 0.5, target: null, retarget: 0, err: 0, errT: 0, strafe: 1, strafeT: 0, wander: null, wanderT: 0,
-  jetHold: 0, stuckT: 0, lastX: 0, lastY: 0, escape: 0, escDir: 1, fuelLock: false }; }
+  jetHold: 0, stuckT: 0, lastX: 0, lastY: 0, escape: 0, escDir: 1, fuelLock: false, path: null, pathT: 0, pi: 0 }; }
 // distância que cada arma gosta de manter — curta, para irem pra cima
-const PREF = { shotgun: 110, smg: 220, pistol: 250, rifle: 320, sniper: 520 };
+const PREF = { shotgun: 110, smg: 220, pistol: 250, rifle: 320, sniper: 520, laser: 380, rojao: 420 };
 function botThink(R, b) {
   const ai = b.ai, cx = b.x + PW / 2, cy = b.y + 16, feet = b.y + PH;
   const inp = { l: false, r: false, u: false, fire: false, gren: false, ang: b.input.ang || 0 };
@@ -139,7 +195,7 @@ function botThink(R, b) {
     const want = Math.atan2(ty + (T.vy || 0) * lead * 0.5 - cy, tx + (T.vx || 0) * lead * 0.7 - cx) + ai.err;
     const da = Math.atan2(Math.sin(want - inp.ang), Math.cos(want - inp.ang));
     inp.ang += da * Math.min(1, DT * 8);
-    inp.fire = vis && ai.react <= 0 && d < W.speed * W.life * 0.95 && Math.abs(da) < (b.weapon === 'sniper' ? 0.06 : 0.3);
+    inp.fire = vis && ai.react <= 0 && d < W.speed * W.life * 0.95 && !(W.rocket && d < 260) && Math.abs(da) < (b.weapon === 'sniper' ? 0.06 : 0.3);
     if (vis && b.gren > 0 && d > 160 && d < 520 && Math.random() < 0.006) inp.gren = true;
     const pref = PREF[b.weapon] || 250;
     if (!vis || d > pref) { goalX = tx; goalY = ty; }                                  // vai pra cima
@@ -152,28 +208,21 @@ function botThink(R, b) {
     if (!ai.wander || (ai.wanderT -= DT) <= 0) { ai.wander = [80 + Math.random() * (R.map.w - 160), 200 + Math.random() * (R.map.h - 400)]; ai.wanderT = 4; }
     [goalX, goalY] = ai.wander;
   }
-  // contornar plataformas: alvo embaixo → anda até a beirada e desce; alvo em cima com teto → vai até a beirada do teto
-  const floor = b.ground ? hitRect(R, b.x + 2, feet + 1, PW - 4, 4) : null;
-  if (floor && goalY > feet + 30 && floor[2] < R.map.w - 100) {
-    const L = floor[0] - 34, Rr = floor[0] + floor[2] + 34;
-    goalX = Math.abs(L - goalX) + Math.abs(L - cx) * .5 < Math.abs(Rr - goalX) + Math.abs(Rr - cx) * .5 ? L : Rr;
-  }
-  if (goalY < b.y - 40) {
-    for (let up = 20; up < 260; up += 40) {
-      const ceil = hitRect(R, b.x + 2, b.y - up, PW - 4, 20);
-      if (ceil && ceil[2] < R.map.w - 100 && ceil[1] > 40) {
-        const L = ceil[0] - 34, Rr = ceil[0] + ceil[2] + 34;
-        const clear = ex => { const x0 = Math.min(ex, cx), x1 = Math.max(ex, cx); return !hitRect(R, x0, b.y + 4, x1 - x0, PH - 10); };
-        const cl = clear(L), cr = clear(Rr);
-        const pickL = Math.abs(L - goalX) + Math.abs(L - cx) < Math.abs(Rr - goalX) + Math.abs(Rr - cx);
-        goalX = (cl && (pickL || !cr)) ? L : cr ? Rr : (pickL ? Rr : L); break;
-      }
+  // caminho: se não dá para ir em linha reta, segue a rota da grade (contorna paredes, pilares e tetos)
+  const reto = los(R, cx, cy, goalX, goalY) && los(R, cx, b.y + 4, goalX, goalY) && los(R, cx, feet - 6, goalX, goalY);
+  if (!reto) {
+    if ((ai.pathT -= DT) <= 0 || !ai.path) { ai.pathT = 0.4; ai.path = navPath(R, cx, b.y + PH / 2, goalX, goalY); ai.pi = 0; }
+    if (ai.path && ai.path.length) {
+      while (ai.pi < ai.path.length - 1 && Math.hypot(ai.path[ai.pi][0] - cx, ai.path[ai.pi][1] - (b.y + PH / 2)) < 28) ai.pi++;
+      let k = ai.pi;   // olha alguns pontos à frente enquanto houver linha livre
+      while (k + 1 < ai.path.length && k < ai.pi + 4 && los(R, cx, b.y + PH / 2, ai.path[k + 1][0], ai.path[k + 1][1])) k++;
+      goalX = ai.path[k][0]; goalY = ai.path[k][1] - PH / 2 + 16;
     }
-  }
+  } else ai.path = null;
   // preso: sai pro lado oposto voando
-  const movedNow = Math.hypot(b.x - ai.lastX, b.y - ai.lastY); ai.lastX = b.x; ai.lastY = b.y;
-  if (movedNow < 0.8) ai.stuckT += DT; else ai.stuckT = Math.max(0, ai.stuckT - DT * 2);
-  if (ai.stuckT > 0.5 && ai.escape <= 0) { ai.escape = 0.7 + Math.random() * 0.5; ai.escDir = Math.random() < 0.5 ? -1 : 1; ai.stuckT = 0; }
+  ai.stuckT += DT;
+  if (ai.stuckT > 1.2) { const andou = Math.hypot(b.x - ai.lastX, b.y - ai.lastY); ai.lastX = b.x; ai.lastY = b.y; ai.stuckT = 0;
+    if (andou < 40 && !(vis && T) && ai.escape <= 0) { ai.escape = 0.8 + Math.random() * 0.5; ai.escDir = Math.random() < 0.5 ? -1 : 1; ai.path = null; ai.pathT = 0; } }
   if (ai.escape > 0) { ai.escape -= DT; goalX = cx + ai.escDir * 300; goalY = cy - 120; }
   const dx = goalX - cx;
   if (dx > 14) inp.r = true; else if (dx < -14) inp.l = true;
@@ -182,7 +231,7 @@ function botThink(R, b) {
   const wallAhead = ahead && hitRect(R, b.x + ahead * 16, b.y - 2, PW, PH - 8);
   // jetpack com controle de combustível (não fica pendurado sem gás)
   if (b.fuel < 0.12) ai.fuelLock = true; else if (b.fuel > 0.45) ai.fuelLock = false;
-  const wantUp = goalY < b.y - 20 || wallAhead || (ai.escape > 0);
+  const wantUp = goalY < b.y - 20 || (wallAhead && goalY < feet) || (ai.escape > 0);
   if (ai.jetHold > 0) { ai.jetHold -= DT; inp.u = true; }
   else if (wantUp && !ai.fuelLock) { inp.u = true; ai.jetHold = 0.15; }
   if (b.y > R.map.h - 120 && b.vy > 300) inp.u = true;
@@ -211,13 +260,19 @@ function stepPlayer(R, p) {
   p.y += p.vy * DT; p.ground = false; r = hitRect(R, p.x, p.y, PW, PH);
   if (r) { if (p.vy > 0) { p.y = r[1] - PH - 0.01; p.ground = true; } else p.y = r[1] + r[3] + 0.01; p.vy = 0; }
   const W = WEAPONS[p.weapon];
-  if (i.fire && p.cd <= 0) {
+  if (W.battery) {   // bateria do laser: gasta atirando, recarrega sozinha; zerou = espera encher até a metade
+    p.lastShot = (p.lastShot || 0) + DT;
+    if (p.lastShot > 0.35) p.bat = Math.min(1, (p.bat ?? 1) + LASER_RECHARGE * DT);
+    if (p.lock && p.bat >= 0.5) p.lock = false;
+  }
+  if (i.fire && p.cd <= 0 && !(W.battery && (p.lock || (p.bat ?? 1) < LASER_SHOT))) {
     p.cd = W.rate;
+    if (W.battery) { p.bat = (p.bat ?? 1) - LASER_SHOT; p.lastShot = 0; if (p.bat < LASER_SHOT) { p.lock = true; R.events.push({ t: 'overheat', id: p.id }); } }
     const cx = p.x + PW / 2, cy = p.y + 16;
     for (let k = 0; k < W.pellets; k++) {
       const a = i.ang + (Math.random() - 0.5) * W.spread * 2;
       R.bullets.push({ x: cx + Math.cos(a) * 26, y: cy + Math.sin(a) * 26, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed,
-        o: p.id, dmg: W.dmg, life: W.life, w: p.weapon });
+        o: p.id, dmg: W.dmg, life: W.life, w: p.weapon, rocket: !!W.rocket });
     }
     R.events.push({ t: 'shot', w: p.weapon, x: cx, y: cy, id: p.id });
     if (p.ammo !== Infinity && --p.ammo <= 0) { p.weapon = 'pistol'; p.ammo = Infinity; }
@@ -235,8 +290,10 @@ function stepPlayer(R, p) {
   for (const pk of R.pickups) {
     if (!pk.alive) continue;
     if (Math.abs(p.x + PW / 2 - pk.x) < 30 && Math.abs(p.y + PH / 2 - pk.y) < 40) {
-      pk.alive = false; pk.t = 8 + Math.random() * 8;
-      if (pk.w === 'grenades') p.gren = 3; else { p.weapon = pk.w; p.ammo = WEAPONS[pk.w].ammo; }
+      if (pk.w === 'grenades') { pk.alive = false; pk.t = 8 + Math.random() * 8; p.gren = 3; }
+      else if (pk.w === p.weapon && pk.w !== 'laser') { if (p.ammo === WEAPONS[pk.w].ammo) continue; pk.alive = false; pk.t = 8 + Math.random() * 8; p.ammo = WEAPONS[pk.w].ammo; }
+      else if (pk.w === 'laser') { if (p.weapon === 'laser') continue; pk.alive = false; pk.holder = p.id; p.weapon = 'laser'; p.ammo = Infinity; p.bat = 1; p.lock = false; }
+      else { dropLaser(R, p); pk.alive = false; pk.t = 8 + Math.random() * 8; p.weapon = pk.w; p.ammo = WEAPONS[pk.w].ammo; }
       R.events.push({ t: 'pick', id: p.id, w: pk.w });
     }
   }
@@ -248,21 +305,33 @@ function stepBullets(R) {
     let alive = true;
     for (let s = 0; s < 4 && alive; s++) {
       b.x += b.vx * DT / 4; b.y += b.vy * DT / 4;
-      if (pointSolid(R, b.x, b.y)) { alive = false; R.events.push({ t: 'spark', x: b.x, y: b.y }); break; }
+      if (pointSolid(R, b.x, b.y)) { alive = false; if (b.rocket) blast(R, b.x - b.vx * DT / 4, b.y - b.vy * DT / 4, b.o, 'rojão'); else R.events.push({ t: 'spark', x: b.x, y: b.y }); break; }
       for (const p of R.players.values()) {
         if (p.dead || p.id === b.o) continue;
         const o = R.players.get(b.o);
         if (R.mode === 'times' && o && o.team === p.team) continue;   // bala passa pelo colega
         if (b.x > p.x && b.x < p.x + PW && b.y > p.y && b.y < p.y + PH) {
+          if (b.rocket) { blast(R, b.x, b.y, b.o, 'rojão (em cheio)'); alive = false; break; }
           const head = b.y < p.y + 12;
           damage(R, p, b.dmg * (head ? 1.6 : 1), b.o, b.w + (head ? ' (cabeça)' : ''));
           R.events.push({ t: 'blood', x: b.x, y: b.y, v: p.id, o: b.o }); alive = false; break;
         }
       }
     }
-    if (alive && (b.life -= DT) > 0) out.push(b);
+    if (alive && (b.life -= DT) <= 0 && b.rocket) { blast(R, b.x, b.y, b.o, 'rojão'); alive = false; }
+    if (alive && b.life > 0) out.push(b);
   }
   R.bullets = out;
+}
+// explosão de fogo do rojão: área bem maior que a granada
+function blast(R, x, y, o, how) {
+  R.events.push({ t: 'boom', x, y, f: 1 });
+  const O = R.players.get(o);
+  for (const p of R.players.values()) {
+    if (R.mode === 'times' && O && O !== p && O.team === p.team) continue;
+    const d = Math.hypot(p.x + PW / 2 - x, p.y + PH / 2 - y);
+    if (d < 250) { damage(R, p, (p.id === o ? 0.5 : 1) * (115 * (1 - d / 250) + 20), o, how); p.vx += (p.x + PW / 2 - x) * 5; p.vy -= 380; }
+  }
 }
 function explode(R, g) {
   R.events.push({ t: 'boom', x: g.x, y: g.y });
@@ -338,7 +407,7 @@ function balance(R) {
     let total = teamCount(R, t);
     while (total > per) {                       // tira robô quando entra gente
       const bot = [...R.players.values()].find(p => p.bot && p.team === t);
-      if (!bot) break; R.players.delete(bot.id); total--;
+      if (!bot) break; dropLaser(R, bot); R.players.delete(bot.id); total--;
     }
     while (total < per) { const n = freeName(); usedNames.add(n); addPlayer(R, { bot: true, name: n, team: t || undefined }); total++; }
   }
@@ -363,8 +432,9 @@ function nextArena(R) {
   R.m = MAPS[(MAPS.indexOf(R.m) + 1) % MAPS.length];
   R.map = { w: R.m.w, h: R.m.h, id: R.m.id, name: R.m.name }; R.rects = R.m.rects;
   R.score = { A: 0, B: 0 }; R.left = R.duration; R.winner = '';
-  for (const pk of R.pickups) respawnPickup(R, pk);
+  for (const pk of R.pickups) if (!pk.special) respawnPickup(R, pk);
   for (const p of R.players.values()) { p.kills = 0; p.deaths = 0; spawn(R, p); }
+  placeLaser(R);
   const msg = JSON.stringify({ t: 'map', map: R.map, rects: R.rects, room: roomInfo(R) });
   for (const p of R.players.values()) if (!p.bot && p.ws.readyState === 1) p.ws.send(msg);
 }
@@ -379,9 +449,9 @@ function tickRoom(R) {
   const snap = JSON.stringify({
     t: 'state',
     p: [...R.players.values()].map(p => [p.id, Math.round(p.x), Math.round(p.y), +p.input.ang.toFixed(2), p.hp | 0,
-      +p.fuel.toFixed(2), p.dead ? 1 : 0, p.jet ? 1 : 0, p.weapon, p.ammo === Infinity ? -1 : p.ammo, p.gren, p.kills, p.deaths,
+      +p.fuel.toFixed(2), p.dead ? 1 : 0, p.jet ? 1 : 0, p.weapon, p.weapon === 'laser' ? Math.round((p.bat ?? 1) * 100) + (p.lock ? 1000 : 0) : p.ammo === Infinity ? -1 : p.ammo, p.gren, p.kills, p.deaths,
       p.inv > 0 ? 1 : 0, p.hitT > 0 ? 1 : 0, p.dead ? Math.ceil(p.respawn) : 0, p.color, p.name, p.team, p.bot ? 1 : 0, p.look]),
-    b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60)]),
+    b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60), b.w === 'laser' ? 1 : b.rocket ? 2 : 0]),
     g: R.grenades.map(g => [Math.round(g.x), Math.round(g.y)]),
     k: R.pickups.filter(p => p.alive).map(p => [p.id, p.x, p.y, p.w]),
     e: R.events, s: R.score, r: Math.max(0, Math.ceil(R.left)), im: Math.ceil(R.inter), w: R.winner,
@@ -425,7 +495,7 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => {
     if (!p || !R) return;
-    R.players.delete(p.id); R.events.push({ t: 'leave', n: p.name });
+    dropLaser(R, p); R.players.delete(p.id); R.events.push({ t: 'leave', n: p.name });
     if (!humans(R).length) rooms.delete(R.id); else balance(R);
   });
 });

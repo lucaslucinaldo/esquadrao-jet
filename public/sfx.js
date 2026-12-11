@@ -39,6 +39,8 @@ const SFX = (() => {
     rifle:   o => { noise(o.node, o.t, .07, { freq: 2200, q: .6, gain: .9 }); tone(o.node, o.t, .09, { from: 200, to: 55, gain: .7 }); noise(o.node, o.t + .015, .22, { type: 'lowpass', freq: 1100, sweepTo: 180, gain: .3 }); },
     shotgun: o => { noise(o.node, o.t, .2, { type: 'lowpass', freq: 3500, sweepTo: 300, gain: 1.1 }); tone(o.node, o.t, .18, { from: 140, to: 38, gain: 1 });
                     noise(o.node, o.t + .32, .05, { freq: 1800, q: 4, gain: .35 }); noise(o.node, o.t + .42, .06, { freq: 1200, q: 4, gain: .35 }); }, // tchac-tchac do pump
+    laser:   o => { tone(o.node, o.t, .16, { type: 'sawtooth', from: 1800, to: 240, gain: .35 }); tone(o.node, o.t, .1, { type: 'sine', from: 3200, to: 900, gain: .25 }); },
+    rojao:   o => { noise(o.node, o.t, .5, { type: 'lowpass', freq: 1800, sweepTo: 300, gain: 1 }); tone(o.node, o.t, .3, { from: 110, to: 40, gain: .9 }); noise(o.node, o.t + .05, .9, { freq: 900, q: .8, gain: .35 }); },
     sniper:  o => { noise(o.node, o.t, .05, { freq: 4500, q: .5, gain: 1.2 }); tone(o.node, o.t, .25, { from: 160, to: 32, gain: 1.1 });
                     noise(o.node, o.t + .02, .9, { type: 'lowpass', freq: 1400, sweepTo: 120, gain: .45 });                                       // eco longo
                     noise(o.node, o.t + .6, .05, { freq: 1500, q: 5, gain: .3 }); },                                                               // ferrolho
@@ -50,6 +52,7 @@ const SFX = (() => {
     boom(x, y) { if (!ac) return; const p = place(1.3, x, y); if (p.vol < .01) return; const t = ac.currentTime;
       noise(p.node, t, 1.4, { type: 'lowpass', freq: 2500, sweepTo: 80, attack: .004, gain: 1.2 }); tone(p.node, t, .7, { from: 90, to: 25, gain: 1.3 });
       for (let i = 0; i < 6; i++) noise(p.node, t + .15 + Math.random() * .6, .08, { freq: 2000 + Math.random() * 2000, q: 3, gain: .15 }); }, // pedrinhas caindo
+    overheat() { if (!ac) return; const p = place(.5); tone(p.node, ac.currentTime, .35, { type: 'square', from: 900, to: 180, gain: .25 }); },
     throwG() { if (!ac) return; const p = place(.5); noise(p.node, ac.currentTime, .25, { freq: 600, sweepTo: 2400, q: 1.5, gain: .5 }); },
     ric(x, y) { if (!ac) return; const p = place(.25, x, y); if (p.vol < .01) return; tone(p.node, ac.currentTime, .12, { type: 'triangle', from: 2400 + Math.random() * 1500, to: 900, gain: .4 }); },
     hit(x, y, onMe) { if (!ac) return; const p = place(onMe ? .9 : .45, x, y); const t = ac.currentTime;

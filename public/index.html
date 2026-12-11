@@ -94,7 +94,7 @@
   <div class="row"><div class="qtd" id="qtd"></div><span id="qtdLabel"></span></div>
   <button class="criar" id="criar">CRIAR PARTIDA</button>
   <div class="ajuda">Vagas sem gente são preenchidas por robôs de nível médio. Quem entrar depois ocupa o lugar de um robô.<br>
-    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som<br>🎮 Controle PS/Xbox: analógico esquerdo anda · direito mira · <kbd>R2</kbd> atira · <kbd>L2</kbd>/<kbd>✕</kbd> jetpack · segure <kbd>R1</kbd> granada · touchpad placar · △ som · Options sair</div>
+    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som<br>⚡ <b>LASER</b>: só existe um no mapa, infinito, com bateria que recarrega; quem matar o dono pega · 🔥 <b>Rojão de fogo</b>: 3 tiros, explosão grande<br>🎮 Controle PS/Xbox: analógico esquerdo anda · direito mira · <kbd>R2</kbd> atira · <kbd>L2</kbd>/<kbd>✕</kbd> jetpack · segure <kbd>R1</kbd> granada · touchpad placar · △ som · Options sair</div>
   </div>
 </div></div>
 <canvas id="c"></canvas>
@@ -114,7 +114,7 @@ let latest = null, feed = [], particles = [], shake = 0;
 const keys = {}, mouse = {x:0,y:0,down:false,right:false};
 let cam = {x:0,y:0}, showBoard = false, roundBanner = null, teamScore = {A:0,B:0}, matchInfo = {r:0,im:0,w:''};
 
-const NAMES = {pistol:'Pistola',smg:'Submetralhadora',rifle:'Fuzil',shotgun:'Escopeta',sniper:'Precisão',grenades:'Granadas'};
+const NAMES = {pistol:'Pistola',smg:'Submetralhadora',rifle:'Fuzil',shotgun:'Escopeta',sniper:'Precisão',grenades:'Granadas',laser:'LASER',rojao:'Rojão de fogo'};
 
 // ---------- tela de início ----------
 const CAMPOS = [
@@ -222,8 +222,11 @@ function onState(m){
       const venci = meuTime ? e.w===meuTime : (eu && e.w===eu.name); meme(venci ? 'venceu' : 'perdeu', true); }
     if (e.t==='spark') for(let i=0;i<4;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.25,c:'#ffd27a',s:2});
     if (e.t==='blood') for(let i=0;i<6;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.8)*260,life:.5,c:'#b3261e',s:3,g:1});
-    if (e.t==='boom'){ SFX.boom(e.x,e.y); shake = 14; { const eu = latest && latest.p.get(myId); if (eu && typeof PAD!=='undefined'){ const d = Math.hypot(eu.x-e.x, eu.y-e.y); if (d < 500) PAD.vibrar(1-d/600, .7, 280); } } for(let i=0;i<40;i++){const a=Math.random()*6.28,s=Math.random()*500; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6+Math.random()*.4,c:i%3?'#ff9a2e':'#5a5a52',s:4+Math.random()*6});} }
-    if (e.t==='shot' && e.w==='sniper') shake = Math.max(shake,4);
+    if (e.t==='boom' && e.f){ for(let i=0;i<70;i++){const a=Math.random()*6.28,s=Math.random()*650; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,life:.7+Math.random()*.7,c:['#fff1a8','#ffb23a','#ff6a1f','#d9301a','#4a4038'][i%5],s:6+Math.random()*10});} }
+    if (e.t==='boom'){ SFX.boom(e.x,e.y); shake = e.f ? 22 : 14; { const eu = latest && latest.p.get(myId); if (eu && typeof PAD!=='undefined'){ const d = Math.hypot(eu.x-e.x, eu.y-e.y); if (d < 500) PAD.vibrar(1-d/600, .7, 280); } } for(let i=0;i<40;i++){const a=Math.random()*6.28,s=Math.random()*500; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6+Math.random()*.4,c:i%3?'#ff9a2e':'#5a5a52',s:4+Math.random()*6});} }
+    if (e.t==='shot' && (e.w==='sniper' || e.w==='rojao')) shake = Math.max(shake, e.w==='rojao' ? 7 : 4);
+    if (e.t==='overheat' && e.id===myId) SFX.overheat && SFX.overheat();
+    if (e.t==='pick' && e.w==='laser'){ const n = latest && latest.p.get(e.id); feed.unshift({txt: `⚡ ${n ? n.name : 'Alguém'} pegou o LASER`, life: 4}); }
   }
   feed = feed.slice(0,6);
 }
@@ -363,9 +366,12 @@ function interp(){
 function drawPickup(k){
   const [id,x,y,w] = k, bob = Math.sin(performance.now()/300+id)*4;
   ctx.save(); ctx.translate(x,y+bob);
-  ctx.fillStyle='#ffffff18'; ctx.beginPath(); ctx.arc(0,0,20,0,6.28); ctx.fill();
+  if (w==='laser'){ const t=performance.now()/400; ctx.fillStyle='rgba(60,210,255,.18)'; ctx.beginPath(); ctx.arc(0,0,30+Math.sin(t)*4,0,6.28); ctx.fill();
+    ctx.strokeStyle='rgba(150,240,255,.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,24,t,t+4); ctx.stroke(); }
+  else if (w==='rojao'){ ctx.fillStyle='rgba(255,110,40,.2)'; ctx.beginPath(); ctx.arc(0,0,26,0,6.28); ctx.fill(); }
+  else { ctx.fillStyle='#ffffff18'; ctx.beginPath(); ctx.arc(0,0,20,0,6.28); ctx.fill(); }
   if (w==='grenades'){ ctx.fillStyle='#4b5a32'; for(const dx of [-8,0,8]){ ctx.beginPath(); ctx.arc(dx,2,6,0,6.28); ctx.fill(); } }
-  else { const d=GUN_DEFS[w]; ctx.translate(-d.w*.6+d.gx*1.2-4,0); ctx.shadowColor='rgba(255,240,180,.8)'; ctx.shadowBlur=10; drawGun(w,1.2); ctx.shadowBlur=0; }
+  else { const d=GUN_DEFS[w]; ctx.translate(-d.w*.6+d.gx*1.2-4,0); ctx.shadowColor= w==='laser'?'rgba(80,230,255,1)':'rgba(255,240,180,.8)'; ctx.shadowBlur= w==='laser'?18:10; drawGun(w,1.2); ctx.shadowBlur=0; }
   ctx.restore();
   ctx.font='10px system-ui'; ctx.textAlign='center'; ctx.fillStyle='#fffc'; ctx.fillText(NAMES[w], x, y+30+bob);
 }
@@ -387,8 +393,17 @@ function frame(now){
   ctx.translate(-Math.round(cam.x)+sx, -Math.round(cam.y)+sy);
   if (MAPCANVAS) ctx.drawImage(MAPCANVAS, 0, 0);
   for (const k of latest.k) drawPickup(k);
-  ctx.strokeStyle='#ffe9a0'; ctx.lineWidth=2;
-  for (const b of latest.b){ ctx.beginPath(); ctx.moveTo(b[0],b[1]); ctx.lineTo(b[0]-b[2]*1.2,b[1]-b[3]*1.2); ctx.stroke(); }
+  ctx.lineCap='round';
+  for (const b of latest.b){
+    if (b[4]===1){ // laser: feixe longo com brilho
+      ctx.strokeStyle='rgba(80,220,255,.35)'; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(b[0],b[1]); ctx.lineTo(b[0]-b[2]*2.2,b[1]-b[3]*2.2); ctx.stroke();
+      ctx.strokeStyle='#eafcff'; ctx.lineWidth=2.5; ctx.stroke();
+    } else if (b[4]===2){ // rojão com rastro de fogo
+      const a=Math.atan2(b[3],b[2]);
+      for(let i=0;i<2;i++) particles.push({x:b[0]-Math.cos(a)*14,y:b[1]-Math.sin(a)*14,vx:(Math.random()-.5)*80-b[2]*8,vy:(Math.random()-.5)*80-b[3]*8,life:.35+Math.random()*.25,c:Math.random()<.5?'#ffb23a':'#ff5a1f',s:5+Math.random()*5});
+      ctx.save(); ctx.translate(b[0],b[1]); ctx.rotate(a); ctx.fillStyle='#55632f'; ctx.fillRect(-14,-3.5,16,7); ctx.fillStyle='#d9481f'; ctx.beginPath(); ctx.moveTo(2,-3.5); ctx.lineTo(9,0); ctx.lineTo(2,3.5); ctx.fill(); ctx.restore();
+    } else { ctx.strokeStyle='#ffe9a0'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(b[0],b[1]); ctx.lineTo(b[0]-b[2]*1.2,b[1]-b[3]*1.2); ctx.stroke(); }
+  }
   for (const g of latest.g){ ctx.fillStyle='#3d4a28'; ctx.beginPath(); ctx.arc(g[0],g[1],6,0,6.28); ctx.fill(); ctx.fillStyle='#e0452f'; ctx.fillRect(g[0]-1,g[1]-9,2,4); }
   for (const p of ps) drawSoldier(p, p.id===myId);
   particles = particles.filter(q => (q.life-=dt)>0);
@@ -417,7 +432,12 @@ function drawHUD(ps, me, dt){
     ctx.fillStyle='#4fb6e0'; ctx.fillRect(100,H-61,180*me.fuel,12);
     if (performance.now()-hpWatch.t>400){ hpWatch.up = me.hp>hpWatch.hp && me.hp<100; hpWatch.hp=me.hp; hpWatch.t=performance.now(); }
     if (hpWatch.up && !me.dead){ ctx.fillStyle='#bdf0a0'; ctx.font='bold 11px system-ui'; ctx.fillText('+ recuperando', 200, H-72); ctx.font='bold 13px system-ui'; }
-    ctx.fillStyle='#e9f59a'; ctx.fillText(`${NAMES[me.w]}  ${me.ammo<0?'∞':me.ammo}    Granadas ${me.gren}`,30,H-27);
+    if (me.w==='laser'){ const quente = me.ammo>=1000, bat=(me.ammo%1000)/100;
+      ctx.fillStyle='#7fe8ff'; ctx.fillText('LASER  ∞',30,H-27);
+      ctx.fillStyle='#333'; ctx.fillRect(110,H-37,100,10);
+      ctx.fillStyle= quente ? (Math.floor(performance.now()/180)%2?'#ff5a3a':'#ffb23a') : '#4fe0ff'; ctx.fillRect(110,H-37,100*bat,10);
+      ctx.fillStyle= quente ? '#ffb23a' : '#e9f59a'; ctx.fillText(quente ? 'RECARREGANDO…' : `Granadas ${me.gren}`,218,H-27);
+    } else { ctx.fillStyle='#e9f59a'; ctx.fillText(`${NAMES[me.w]}  ${me.ammo<0?'∞':me.ammo}    Granadas ${me.gren}`,30,H-27); }
     if (me.dead){
       ctx.fillStyle='#000a'; ctx.fillRect(0,H/2-50,W,100);
       ctx.textAlign='center'; ctx.font='bold 30px system-ui'; ctx.fillStyle='#fff'; ctx.fillText('ELIMINADO',W/2,H/2-6);

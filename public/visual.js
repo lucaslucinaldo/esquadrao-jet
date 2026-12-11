@@ -339,6 +339,29 @@ const GUN_DEFS = {
     x.strokeStyle='#222'; x.lineWidth=1; x.beginPath(); x.moveTo(48,11); x.lineTo(46,17); x.moveTo(48,11); x.lineTo(50,17); x.stroke(); // bipé
     shine(x,15,7.5,26);
   }},
+  laser: { w:60, h:22, gx:18, gy:10, draw(x){
+    gunPath(x,[0,7,10,5,13,7,13,12,4,14,0,13]); x.fillStyle=metal(x,5,14,'#e9eef2','#a9b3bb','#5d666e'); x.fill(); edge(x);  // coronha branca
+    gunPath(x,[12,4,40,3,42,6,42,13,12,13]); x.fillStyle=metal(x,3,13,'#f4f7f9','#b8c2ca','#69737b'); x.fill(); edge(x);    // corpo
+    gunPath(x,[40,6.5,57,7.5,57,10.5,40,11.5]); x.fillStyle=metal(x,6.5,11.5); x.fill(); edge(x);                          // emissor
+    for(let i=0;i<3;i++){ x.fillStyle='#0a0a0a'; x.fillRect(44+i*4,6.8,1.6,4.6); }
+    const g=x.createLinearGradient(16,0,38,0); g.addColorStop(0,'#2bd4ff'); g.addColorStop(1,'#b14dff');
+    x.fillStyle=g; x.fillRect(16,7,22,2.6);                                                                                  // núcleo de energia
+    x.fillStyle='rgba(120,240,255,.9)'; x.beginPath(); x.arc(57,9,1.6,0,6.28); x.fill();
+    gunPath(x,[17,13,21,13,21.5,20,17.5,20]); x.fillStyle=polymer(x,13,20); x.fill(); edge(x);
+    gunPath(x,[26,13,32,13,32,17,26,17]); x.fillStyle=metal(x,13,17,'#5ef2ff','#1aa3c8','#0b5470'); x.fill(); edge(x);      // célula da bateria
+    shine(x,14,4.5,26);
+  }},
+  rojao: { w:66, h:24, gx:24, gy:12, draw(x){
+    gunPath(x,[4,7,52,7,52,15,4,15]); x.fillStyle=metal(x,7,15,'#8a9a5a','#55632f','#2b3317'); x.fill(); edge(x);          // tubo verde
+    gunPath(x,[0,6,6,6,6,16,0,16]); x.fillStyle=metal(x,6,16); x.fill(); edge(x);                                            // boca de trás
+    gunPath(x,[52,5.5,58,5.5,58,16.5,52,16.5]); x.fillStyle=metal(x,5.5,16.5); x.fill(); edge(x);                            // boca da frente
+    gunPath(x,[57,8,65,9.5,65,12.5,57,14]); x.fillStyle=metal(x,8,14,'#ff9a5a','#d9481f','#7a1d08'); x.fill(); edge(x);      // ponta do rojão
+    x.fillStyle='#e0b22f'; x.fillRect(14,7,3,8); x.fillRect(40,7,3,8);                                                        // faixas amarelas
+    gunPath(x,[20,15,24,15,24.5,22,20.5,22]); x.fillStyle=polymer(x,15,22); x.fill(); edge(x);
+    gunPath(x,[30,15,34,15,34.5,21,30.5,21]); x.fillStyle=polymer(x,15,21); x.fill(); edge(x);
+    gunPath(x,[24,2.5,34,2.5,34,7,24,7]); x.fillStyle=polymer(x,2.5,7); x.fill(); edge(x);                                    // mira
+    shine(x,6,8,44);
+  }},
 };
 function gunSprite(w){
   if (GUN_SPRITES[w]) return GUN_SPRITES[w];
