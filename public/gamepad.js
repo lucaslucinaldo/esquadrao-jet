@@ -37,15 +37,15 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
   // ---------- botões configuráveis ----------
   const ACOES = [
     ['fire',  'Atirar',            [7, 0]],
-    ['jet',   'Jetpack',           [6, 4]],
-    ['gren',  'Granada (segure)',  [5]],
-    ['board', 'Placar',            [17, 8]],
-    ['som',   'Som',               [3]],
-    ['sair',  'Sair / pausa',      [9]],
+    ['jet',   'Jetpack',           [6, 4, 2]],
+    ['gren',  'Granada (segure)',  [5, 1]],
+    ['board', 'Placar',            [17, 10]],
+    ['som',   'Som',               [3, 11]],
+    ['sair',  'Sair / pausa',      [9, 8]],
   ];
   const PADRAO = Object.fromEntries(ACOES.map(a => [a[0], a[2]]));
-  let MAPA; try { MAPA = Object.assign({}, PADRAO, JSON.parse(localStorage.padMapa || '{}')); } catch { MAPA = { ...PADRAO }; }
-  const salvar = () => { localStorage.padMapa = JSON.stringify(MAPA); };
+  let MAPA; try { MAPA = Object.assign({}, PADRAO, JSON.parse(localStorage.padMapa2 || '{}')); } catch { MAPA = { ...PADRAO }; }
+  const salvar = () => { localStorage.padMapa2 = JSON.stringify(MAPA); };
   const val = (e, acao) => Math.max(0, ...MAPA[acao].map(i => e.bt[i] || 0));
 
   const pega = () => { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of l) if (g && g.connected) return g; return null; };
@@ -71,6 +71,7 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
   const cfg = document.createElement('div'); cfg.id = 'padCfg';
   cfg.innerHTML = `<div class="padCard"><b>🎮 Controle</b><p class="padSub" id="padNome">Conecte o controle e aperte qualquer botão.</p>
     <div class="padTeste"><div><canvas id="padStickL" width="90" height="90"></canvas><span>Andar</span></div><div><canvas id="padStickR" width="90" height="90"></canvas><span>Mirar</span></div></div>
+    <div class="padLinha"><span>Atirar empurrando o analógico direito até o fim</span><button id="padAuto"></button></div>
     <div id="padLista"></div>
     <div class="padRodape"><button id="padPadrao">Restaurar padrão</button><button id="padFechar" class="padOk">Pronto</button></div>
     <small>Para trocar: clique em <b>Trocar</b> e aperte o botão do controle.</small></div>`;
@@ -81,9 +82,11 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
       `<div class="padLinha"><span>${nome}</span><b>${esperando===k ? 'aperte um botão…' : (MAPA[k].map(PAD.nomeBotao).join(' ou ') || 'nenhum')}</b><button data-k="${k}">Trocar</button></div>`).join('');
     document.querySelectorAll('#padLista button').forEach(b => b.onclick = () => { esperando = b.dataset.k; montarLista(); });
   }
-  PAD.abrirConfig = () => { cfg.style.display = 'flex'; esperando = null; montarLista(); };
+  const btAuto = () => { document.getElementById('padAuto').textContent = localStorage.padAutoTiro !== '0' ? 'Ligado' : 'Desligado'; };
+  PAD.abrirConfig = () => { cfg.style.display = 'flex'; esperando = null; montarLista(); btAuto(); };
+  document.getElementById('padAuto').onclick = () => { localStorage.padAutoTiro = localStorage.padAutoTiro !== '0' ? '0' : '1'; btAuto(); };
   document.getElementById('padFechar').onclick = () => { cfg.style.display = 'none'; esperando = null; };
-  document.getElementById('padPadrao').onclick = () => { MAPA = { ...PADRAO }; salvar(); montarLista(); };
+  document.getElementById('padPadrao').onclick = () => { MAPA = { ...PADRAO }; salvar(); montarLista(); localStorage.padAutoTiro = '1'; btAuto(); };
   function desenharStick(id, x, y){ const c = document.getElementById(id).getContext('2d');
     c.clearRect(0,0,90,90); c.strokeStyle='#4a5a38'; c.lineWidth=3; c.beginPath(); c.arc(45,45,38,0,6.28); c.stroke();
     c.fillStyle = Math.hypot(x,y) > DZ ? '#e9f59a' : '#7d8a68'; c.beginPath(); c.arc(45+x*32, 45+y*32, 10, 0, 6.28); c.fill(); }
@@ -125,6 +128,7 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
     const agora = performance.now();
     if (dx || dy){ if (agora > repete){ PAD.usando = true; mover(dy ? 0 : dx, dy); repete = agora + (repete ? 170 : 300); } } else repete = 0;
     if (pressionou('m0', e.bt[0] > .5)){ PAD.usando = true; if (!foco || !alvos().includes(foco)) mover(0,1); else if (foco.tagName==='INPUT') foco.focus(); else foco.click(); }
+    if (pressionou('m9', e.bt[9] > .5 || e.bt[8] > .5) && document.getElementById('sairBox').style.display==='flex') document.getElementById('ficar').click();
     if (pressionou('m1', e.bt[1] > .5)){ if (document.getElementById('sairBox').style.display==='flex') document.getElementById('ficar').click(); else if (cfg.style.display==='flex') document.getElementById('padFechar').click(); }
   }
 
@@ -142,7 +146,8 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
     // jetpack: botão (gatilho dosa a força) ou analógico esquerdo para cima / direcional para cima
     const subir = Math.max(ly < -0.45 ? Math.min(1, (-ly - 0.45) / 0.4 + 0.5) : 0, e.bt[12] > .5 ? 1 : 0);
     PAD.jet = Math.max(jetB > .08 ? .4 + jetB*.6 : 0, subir);
-    PAD.fire = fire > .3;
+    PAD.autoTiro = localStorage.padAutoTiro !== '0';
+    PAD.fire = fire > .3 || (PAD.autoTiro && Math.hypot(rx, ry) > .75);
     PAD.gren = gren > .5;
     const mag = Math.hypot(rx, ry);
     if (mag > .2){ PAD.aimX = rx; PAD.aimY = ry; PAD.aimMag = Math.min(1, mag); }
@@ -157,7 +162,7 @@ const PAD = { on:false, mx:0, jet:0, fire:false, gren:false, ang:0, aimX:1, aimY
           if (Math.abs(dif) < menor){ menor = Math.abs(dif); alvo = dif; } }
         if (alvo !== null) PAD.ang += alvo * .35; } }
     showBoard = val(e, 'board') > .5 || (typeof keys!=='undefined' && keys.Tab);
-    if (pressionou('sair', val(e, 'sair') > .5)) sairBox.style.display==='flex' ? fecharSair() : abrirSair();
+    if (pressionou('sair', val(e, 'sair') > .5)) { if (sairBox.style.display==='flex') fecharSair(); else { abrirSair(); PAD.fire = false; prev.m9 = true; prev.m0 = e.bt[0] > .5; focar(document.getElementById('sair')); } }
     if (pressionou('som', val(e, 'som') > .5)) trocarSom();
   }
 
