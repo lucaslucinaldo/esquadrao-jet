@@ -18,6 +18,8 @@ const WEAPONS = {
   rojao:   { dmg: 0,  rate: 1.0,  speed: 950,  spread: 0.0,  pellets: 1, ammo: 3, life: 2.2, rocket: true },
   chamas:  { dmg: 2.5,  rate: 0.05, speed: 620,  spread: 0.14, pellets: 2, ammo: 5 * 32, life: 0.42, flame: true },
 };
+const TRILHAS = 5;   // trilhas do jogo (public/music.js): uma sorteada por partida
+function sortearTrilha(R) { let t; do { t = Math.floor(Math.random() * TRILHAS); } while (t === R.track && TRILHAS > 1); R.track = t; }
 const LASER_SHOT = 0.08, LASER_RECHARGE = 0.45;   // rajada de ~1,5 s; parou, enche de novo em ~2 s
 const PW = 26, PH = 44, MAXHP = 100, MAXFUEL = 1;
 const LOOT = ['smg', 'smg', 'rifle', 'rifle', 'shotgun', 'shotgun', 'sniper', 'grenades', 'grenades', 'grenades', 'chamas', 'rojao'];
@@ -37,7 +39,8 @@ function createRoom(cfg) {
   R.capacity = mode === 'times' ? size * 2 : size;
   R.duration = +process.env.MATCH_SECS || 180; // 3 minutos
   R.left = R.duration; R.inter = 0; R.winner = '';
-  R.wait = +process.env.WAIT_SECS || 30;   // sala de espera: dá tempo dos amigos entrarem
+  R.wait = +process.env.WAIT_SECS || 30;
+  sortearTrilha(R);   // sala de espera: dá tempo dos amigos entrarem
   for (let i = 0; i < 9; i++) { const pk = { id: i, alive: false, t: 0 }; R.pickups.push(pk); respawnPickup(R, pk); }
   placeLaser(R);
   rooms.set(R.id, R); return R;
@@ -437,11 +440,11 @@ function endMatch(R) {
 function nextArena(R) {
   R.m = MAPS[(MAPS.indexOf(R.m) + 1) % MAPS.length];
   R.map = { w: R.m.w, h: R.m.h, id: R.m.id, name: R.m.name }; R.rects = R.m.rects;
-  R.score = { A: 0, B: 0 }; R.left = R.duration; R.winner = '';
+  R.score = { A: 0, B: 0 }; R.left = R.duration; R.winner = ''; sortearTrilha(R);
   for (const pk of R.pickups) if (!pk.special) respawnPickup(R, pk);
   for (const p of R.players.values()) { p.kills = 0; p.deaths = 0; spawn(R, p); }
   placeLaser(R);
-  const msg = JSON.stringify({ t: 'map', map: R.map, rects: R.rects, room: roomInfo(R) });
+  const msg = JSON.stringify({ t: 'map', map: R.map, rects: R.rects, room: roomInfo(R), music: R.track });
   for (const p of R.players.values()) if (!p.bot && p.ws.readyState === 1) p.ws.send(msg);
 }
 
@@ -497,7 +500,7 @@ wss.on('connection', ws => {
       p = addPlayer(R, { ws, name, bot: false, look: cleanLook(m.look) });
       if (!R.host || !R.players.has(R.host) || R.players.get(R.host).bot) R.host = p.id;
       balance(R);
-      ws.send(JSON.stringify({ t: 'hello', id: p.id, map: R.map, rects: R.rects, room: roomInfo(R) }));
+      ws.send(JSON.stringify({ t: 'hello', id: p.id, map: R.map, rects: R.rects, room: roomInfo(R), music: R.track }));
       R.events.push({ t: 'join', n: name });
     } else if (m.t === 'start' && p && R && R.host === p.id && R.wait > 0) { R.wait = Math.min(R.wait, 3);
     } else if (m.t === 'in' && p) {

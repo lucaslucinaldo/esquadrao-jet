@@ -62,6 +62,7 @@
   .sairCard b{font-size:20px;color:#e9f59a} .sairCard p{font-size:14px;color:#c8d0b6;line-height:1.45}
   .sairBtns{display:flex;gap:10px;margin-top:14px} .sairBtns button{flex:1;padding:12px;border-radius:10px;border:0;font-weight:800;font-size:15px;cursor:pointer}
   #ficar{background:#8fae3c;color:#11160d} #sair{background:#3a1f1a;color:#ffb3a3;border:1px solid #7a3a2e}
+  #musBtn{position:fixed;left:20px;bottom:192px;z-index:40;display:none;padding:8px 12px;border-radius:12px;border:1px solid #ffffff30;background:rgba(10,14,8,.6);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   #somBtn{position:fixed;left:20px;bottom:150px;z-index:40;display:none;padding:8px 12px;border-radius:12px;border:1px solid #ffffff30;background:rgba(10,14,8,.6);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   #somBtn:hover{background:rgba(30,40,22,.8)}
   .padAbrir{display:block;margin:12px auto 0;background:transparent;border:1px solid #4a5a38;color:#c9d97a;padding:9px 18px;border-radius:10px;font-weight:700;cursor:pointer}
@@ -112,12 +113,14 @@
 </div></div>
 <canvas id="c"></canvas>
 <button id="somBtn" title="Som (tecla M)"></button>
+<button id="musBtn" title="Música (tecla N)"></button>
 <button id="startBtn" class="criar" style="display:none;position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;width:auto;padding:14px 34px">COMEÇAR AGORA ▶</button>
 <div id="sairBox"><div class="sairCard"><b>Sair da partida?</b><p>Se você sair, um robô entra no seu lugar.<br>A partida continua para os outros jogadores.</p><small style="color:#9aa58a">No controle: ✕ escolhe · ◯ continua</small>
   <div class="sairBtns"><button id="ficar">Continuar jogando</button><button id="sair">Sair</button></div><button class="padAbrir" onclick="PAD.abrirConfig()">🎮 Configurar controle</button></div></div>
 <script src="visual.js"></script>
 <script src="lobby-art.js"></script>
 <script src="sfx.js"></script>
+<script src="music.js"></script>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let W, H; function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; } resize(); addEventListener('resize', resize);
@@ -174,11 +177,12 @@ function join(opts){
   SFX.init(); aplicarSom();
   const name = document.getElementById('nome').value.trim() || 'Operador';
   localStorage.nome = name; localStorage.campo = escolha.arena; localStorage.modo = escolha.mode; localStorage.qtd = escolha.size;
-  if (ws) try { ws.onclose=null; ws.close(); } catch {}
+  if (ws) try { ws.onclose=null; ws.close(); MUSIC.stop(); } catch {}
   ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://') + location.host);
   ws.onopen = () => ws.send(JSON.stringify(Object.assign({t:'join', name, look: lookToStr(meuVisual)}, opts)));
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
+    if ((m.t === 'hello' || m.t === 'map') && m.music !== undefined) tocarTrilha(m.music);
     if (m.t === 'hello'){ myId = m.id; MAP = m.map; RECTS = m.rects; ROOM = m.room; snaps=[]; latest=null; buildMap();
       roundBanner = {txt: m.map.name, sub: m.room.mode==='times' ? `Times ${m.room.size} x ${m.room.size}` : 'Todos contra todos', life: 3};
       document.getElementById('entrada').style.display='none'; }
@@ -187,17 +191,17 @@ function join(opts){
     else if (m.t === 'full'){ alert('Essa partida já está cheia de gente. Crie outra ou escolha outra.'); atualizarSalas(); }
     else if (m.t === 'state') onState(m);
   };
-  ws.onclose = () => { document.getElementById('entrada').style.display='flex'; atualizarSalas(); };
+  ws.onclose = () => { MUSIC.stop(); document.getElementById('entrada').style.display='flex'; atualizarSalas(); };
 }
 document.getElementById('nome').value = localStorage.nome || '';
 document.getElementById('criar').onclick = () => join({create:{arena:escolha.arena, mode:escolha.mode, size:escolha.size}});
 const SOM_TXT = ['🔊 Som completo', '🔉 Sem memes', '🔇 Mudo'];
 const somBtn = document.getElementById('somBtn');
-function aplicarSom(){ muted = somModo===2; SFX.mute(muted); somBtn.textContent = SOM_TXT[somModo] + '  (M)'; if (somModo!==0) for (const k in memeAudio) memeAudio[k].pause(); }
+function aplicarSom(){ muted = somModo===2; SFX.mute(muted); MUSIC.setOn(musicaOn !== false && !muted); if (musBtn) musBtn.textContent = (musicaOn ? '🎵 Música ligada' : '🎵 Música desligada') + '  (N)'; somBtn.textContent = SOM_TXT[somModo] + '  (M)'; if (somModo!==0) for (const k in memeAudio) memeAudio[k].pause(); }
 function trocarSom(){ somModo = (somModo+1)%3; localStorage.som = somModo; aplicarSom(); }
 somBtn.onclick = e => { e.stopPropagation(); trocarSom(); somBtn.blur(); };
 somBtn.onmousedown = e => e.stopPropagation();
-setInterval(()=>{ somBtn.style.display = ws && ws.readyState===1 ? 'block' : 'none'; }, 300);
+setInterval(()=>{ const vis = ws && ws.readyState===1 ? 'block' : 'none'; somBtn.style.display = vis; musBtn.style.display = vis; }, 300);
 // Esc pergunta antes de sair (Esc de novo ou "Continuar" fecha a pergunta)
 const sairBox = document.getElementById('sairBox');
 function abrirSair(){ sairBox.style.display='flex'; for (const k in keys) keys[k]=false; mouse.down=false; mouse.right=false; document.getElementById('ficar').focus(); }
@@ -560,6 +564,13 @@ function drawHUD(ps, me, dt){
 requestAnimationFrame(frame);
 const startBtn = document.getElementById('startBtn');
 startBtn.onclick = () => { if (ws && ws.readyState===1) ws.send(JSON.stringify({t:'start'})); };
+// trilha: o servidor sorteia uma por partida (a mesma para todos) e ela toca em loop até o fim do campo
+var musBtn = document.getElementById('musBtn');
+var musicaOn = localStorage.musica !== '0';
+function tocarTrilha(n){ MUSIC.trocar(MUSIC.lista[n % MUSIC.lista.length]); MUSIC.start(); aplicarSom(); }
+function trocarMusica(){ musicaOn = !musicaOn; localStorage.musica = musicaOn ? '1' : '0'; aplicarSom(); }
+musBtn.onclick = trocarMusica;
+addEventListener('keydown', e => { if (e.code==='KeyN' && ws && ws.readyState===1 && document.activeElement.tagName!=='INPUT') trocarMusica(); });
 </script>
 <script src="gamepad.js"></script>
 </body>
