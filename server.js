@@ -37,6 +37,7 @@ function createRoom(cfg) {
   R.capacity = mode === 'times' ? size * 2 : size;
   R.duration = +process.env.MATCH_SECS || 180; // 3 minutos
   R.left = R.duration; R.inter = 0; R.winner = '';
+  R.wait = +process.env.WAIT_SECS || 30;   // sala de espera: dá tempo dos amigos entrarem
   for (let i = 0; i < 9; i++) { const pk = { id: i, alive: false, t: 0 }; R.pickups.push(pk); respawnPickup(R, pk); }
   placeLaser(R);
   rooms.set(R.id, R); return R;
@@ -45,7 +46,7 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v || a)); }
 function humans(R) { return [...R.players.values()].filter(p => !p.bot); }
 function roomInfo(R) {
   return { id: R.id, arena: R.m.id, arenaName: R.m.name, mode: R.mode, size: R.size, humans: humans(R).length,
-    capacity: R.capacity, names: humans(R).map(p => p.name) };
+    capacity: R.capacity, names: humans(R).map(p => p.name), waiting: Math.ceil(R.wait) };
 }
 
 function hitRect(R, x, y, w, h) {
@@ -446,9 +447,13 @@ function nextArena(R) {
 
 // ---------- laço ----------
 function tickRoom(R) {
+  if (R.wait > 0) {   // esperando jogadores: ninguém se mexe, o relógio da partida não corre
+    if (humans(R).length >= R.capacity) R.wait = Math.min(R.wait, 3);
+    if ((R.wait -= DT) <= 0) { R.wait = 0; R.left = R.duration; for (const p of R.players.values()) spawn(R, p); R.events.push({ t: 'go' }); }
+  }
   if (R.inter > 0) { if ((R.inter -= DT) <= 0) nextArena(R); }
-  else { if ((R.left -= DT) <= 0) endMatch(R); }
-  if (R.inter <= 0) for (const p of R.players.values()) stepPlayer(R, p);
+  else if (R.wait <= 0) { if ((R.left -= DT) <= 0) endMatch(R); }
+  if (R.inter <= 0 && R.wait <= 0) for (const p of R.players.values()) stepPlayer(R, p);
   stepBullets(R); stepGrenades(R);
   for (const pk of R.pickups) if (!pk.alive && (pk.t -= DT) <= 0) respawnPickup(R, pk);
   const snap = JSON.stringify({
@@ -459,7 +464,7 @@ function tickRoom(R) {
     b: R.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx / 60), Math.round(b.vy / 60), b.w === 'laser' ? 1 : b.rocket ? 2 : b.flame ? 3 : 0, b.flame ? +(0.42 - b.life).toFixed(2) : 0]),
     g: R.grenades.map(g => [Math.round(g.x), Math.round(g.y)]),
     k: R.pickups.filter(p => p.alive).map(p => [p.id, p.x, p.y, p.w]),
-    e: R.events, s: R.score, r: Math.max(0, Math.ceil(R.left)), im: Math.ceil(R.inter), w: R.winner,
+    e: R.events, s: R.score, r: Math.max(0, Math.ceil(R.left)), im: Math.ceil(R.inter), w: R.winner, wt: Math.ceil(R.wait), host: R.host, hum: humans(R).map(p => p.name), cap: R.capacity,
   });
   R.events = [];
   for (const p of R.players.values()) if (!p.bot && p.ws.readyState === 1) p.ws.send(snap);
@@ -490,9 +495,11 @@ wss.on('connection', ws => {
       if (m.room) { R = rooms.get(m.room | 0); if (!R || !canJoin(R)) { ws.send(JSON.stringify({ t: 'full' })); R = null; return; } }
       else R = createRoom(m.create || {});
       p = addPlayer(R, { ws, name, bot: false, look: cleanLook(m.look) });
+      if (!R.host || !R.players.has(R.host) || R.players.get(R.host).bot) R.host = p.id;
       balance(R);
       ws.send(JSON.stringify({ t: 'hello', id: p.id, map: R.map, rects: R.rects, room: roomInfo(R) }));
       R.events.push({ t: 'join', n: name });
+    } else if (m.t === 'start' && p && R && R.host === p.id && R.wait > 0) { R.wait = Math.min(R.wait, 3);
     } else if (m.t === 'in' && p) {
       p.input = { l: !!m.l, r: !!m.r, mx: Math.max(-1, Math.min(1, Number(m.mx) || 0)), u: Math.max(0, Math.min(1, Number(m.u) || 0)), fire: !!m.f, gid: m.gid | 0, gp: Number(m.gp) || 0, ang: Number(m.a) || 0 };
       if (p.lastGid === undefined) p.lastGid = m.gid | 0;
@@ -501,7 +508,7 @@ wss.on('connection', ws => {
   ws.on('close', () => {
     if (!p || !R) return;
     dropLaser(R, p); R.players.delete(p.id); R.events.push({ t: 'leave', n: p.name });
-    if (!humans(R).length) rooms.delete(R.id); else balance(R);
+    if (!humans(R).length) rooms.delete(R.id); else { balance(R); if (R.host === p.id) R.host = humans(R)[0].id; }
   });
 });
 server.listen(PORT, () => console.log(`Esquadrão Jet rodando em http://localhost:${PORT}`));

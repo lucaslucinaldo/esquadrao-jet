@@ -64,6 +64,18 @@
   #ficar{background:#8fae3c;color:#11160d} #sair{background:#3a1f1a;color:#ffb3a3;border:1px solid #7a3a2e}
   #somBtn{position:fixed;left:20px;bottom:150px;z-index:40;display:none;padding:8px 12px;border-radius:12px;border:1px solid #ffffff30;background:rgba(10,14,8,.6);backdrop-filter:blur(6px);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   #somBtn:hover{background:rgba(30,40,22,.8)}
+  .padAbrir{display:block;margin:12px auto 0;background:transparent;border:1px solid #4a5a38;color:#c9d97a;padding:9px 18px;border-radius:10px;font-weight:700;cursor:pointer}
+  .padAbrir:hover{border-color:#e9f59a;color:#e9f59a}
+  #padCfg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000a;z-index:70}
+  .padCard{background:#151b10;border:1px solid #3a4a2a;border-radius:16px;padding:22px 26px;width:min(440px,92vw);color:#eef3df;box-shadow:0 20px 60px #000a}
+  .padCard>b{font-size:20px} .padSub{margin:4px 0 12px;color:#9aa58a;font-size:13px}
+  .padTeste{display:flex;justify-content:center;gap:34px;margin-bottom:12px;text-align:center;font-size:12px;color:#9aa58a}
+  .padTeste span{display:block;margin-top:2px}
+  .padLinha{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #26301c;font-size:14px}
+  .padLinha span{flex:1} .padLinha b{color:#e9f59a;min-width:110px;text-align:right}
+  .padLinha button,.padRodape button{background:#26301c;border:1px solid #3a4a2a;color:#eef3df;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}
+  .padRodape{display:flex;justify-content:space-between;margin:14px 0 8px} .padRodape .padOk{background:#d9822b;color:#11160d;border:0}
+  .padCard small{color:#7d8a68}
   .padfoco{outline:3px solid #e9f59a !important;outline-offset:3px;box-shadow:0 0 0 6px #e9f59a33 !important}
   #padAviso{position:fixed;top:18px;left:50%;transform:translate(-50%,-20px);opacity:0;transition:.3s;z-index:60;background:rgba(10,14,8,.85);color:#e9f59a;padding:10px 18px;border-radius:12px;font-weight:800;pointer-events:none}
   #padAviso.vis{opacity:1;transform:translate(-50%,0)}
@@ -93,14 +105,16 @@
   <h3 id="qtdTitulo">Jogadores na partida</h3>
   <div class="row"><div class="qtd" id="qtd"></div><span id="qtdLabel"></span></div>
   <button class="criar" id="criar">CRIAR PARTIDA</button>
+  <button class="padAbrir" onclick="PAD.abrirConfig()">🎮 Configurar controle</button>
   <div class="ajuda">Vagas sem gente são preenchidas por robôs de nível médio. Quem entrar depois ocupa o lugar de um robô.<br>
-    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som<br>⚡ <b>LASER</b>: a melhor do jogo, só existe uma no mapa; solta rajada de laser que descarrega e recarrega sozinha; quem matar o dono pega · 🔥 <b>Lança-chamas</b>: 5 cargas de fogo, quem pega fogo continua queimando · 🚀 <b>Rojão de fogo</b>: 3 tiros, explosão grande<br>🎮 Controle PS/Xbox: analógico esquerdo anda · direito mira · <kbd>R2</kbd> atira · <kbd>L2</kbd>/<kbd>✕</kbd> jetpack · segure <kbd>R1</kbd> granada · touchpad placar · △ som · Options sair</div>
+    <kbd>A</kbd> <kbd>D</kbd> andar · <kbd>W</kbd>/<kbd>Espaço</kbd> jetpack · mouse mira e atira · segure <kbd>G</kbd>/botão direito para granada (mais tempo = mais longe) · <kbd>Tab</kbd> placar · <kbd>M</kbd> som<br>⚡ <b>LASER</b>: a melhor do jogo, só existe uma no mapa; solta rajada de laser que descarrega e recarrega sozinha; quem matar o dono pega · 🔥 <b>Lança-chamas</b>: 5 cargas de fogo, quem pega fogo continua queimando · 🚀 <b>Rojão de fogo</b>: 3 tiros, explosão grande<br>🎮 Controle PS/Xbox: analógico esquerdo anda (para cima = jetpack) · direito mira · <kbd>R2</kbd>/<kbd>✕</kbd> atira · <kbd>L2</kbd>/<kbd>L1</kbd> jetpack · segure <kbd>R1</kbd> granada · touchpad placar · △ som · Options sair · os botões podem ser trocados em "Configurar controle"</div>
   </div>
 </div></div>
 <canvas id="c"></canvas>
 <button id="somBtn" title="Som (tecla M)"></button>
+<button id="startBtn" class="criar" style="display:none;position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;width:auto;padding:14px 34px">COMEÇAR AGORA ▶</button>
 <div id="sairBox"><div class="sairCard"><b>Sair da partida?</b><p>Se você sair, um robô entra no seu lugar.<br>A partida continua para os outros jogadores.</p><small style="color:#9aa58a">No controle: ✕ escolhe · ◯ continua</small>
-  <div class="sairBtns"><button id="ficar">Continuar jogando</button><button id="sair">Sair</button></div></div></div>
+  <div class="sairBtns"><button id="ficar">Continuar jogando</button><button id="sair">Sair</button></div><button class="padAbrir" onclick="PAD.abrirConfig()">🎮 Configurar controle</button></div></div>
 <script src="visual.js"></script>
 <script src="lobby-art.js"></script>
 <script src="sfx.js"></script>
@@ -149,7 +163,7 @@ async function atualizarSalas(){
     el.innerHTML='';
     for (const s of j.salas){ const d=document.createElement('div'); d.className='sala';
       const modo = s.mode==='times' ? `Times ${s.size}x${s.size}` : `Todos contra todos (${s.size})`;
-      d.innerHTML=`<span><b>${s.arenaName}</b> · ${modo} · ${s.humans} pessoa${s.humans>1?'s':''}: ${s.names.join(', ').replace(/</g,'')}</span>`;
+      d.innerHTML=`<span><b>${s.arenaName}</b> · ${modo} · ${s.humans} pessoa${s.humans>1?'s':''}: ${s.names.join(', ').replace(/</g,'')}${s.waiting>0?` · <b style="color:#e9f59a">esperando, começa em ${s.waiting}s</b>`:''}</span>`;
       const bt=document.createElement('button'); bt.textContent='ENTRAR'; bt.onclick=()=>join({room:s.id}); d.appendChild(bt); el.appendChild(d); }
   } catch {}
 }
@@ -196,7 +210,7 @@ document.getElementById('sair').onclick = () => { fecharSair(); ws.close(); };
 function onState(m){
   const pm = new Map();
   for (const a of m.p) pm.set(a[0], {id:a[0],x:a[1],y:a[2],ang:a[3],hp:a[4],fuel:a[5],dead:a[6],jet:a[7],w:a[8],ammo:a[9],gren:a[10],k:a[11],d:a[12],inv:a[13],hit:a[14],resp:a[15],color:a[16],name:a[17],team:a[18],bot:a[19],look:lookCached(a[20])});
-  latest = {p:pm, b:m.b, g:m.g, k:m.k}; teamScore = m.s || teamScore; matchInfo = {r: m.r||0, im: m.im||0, w: m.w||''};
+  latest = {p:pm, b:m.b, g:m.g, k:m.k}; teamScore = m.s || teamScore; matchInfo = {r: m.r||0, im: m.im||0, w: m.w||'', wt: m.wt||0, host: m.host, hum: m.hum||[], cap: m.cap||0};
   { const me = pm.get(myId); if (me){ window.myPos = {x:me.x+13, y:me.y+22}; SFX.jetpack(!!me.jet && !me.dead); } }
   snaps.push({at:performance.now(), p:pm}); if (snaps.length > 10) snaps.shift();
   for (const e of m.e){
@@ -222,6 +236,7 @@ function onState(m){
     if (e.t==='end'){ SFX.round(); minhaSequencia = 0;
       const eu = latest && latest.p.get(myId); const meuTime = eu && eu.team==='A' ? 'Time VERDE' : eu && eu.team==='B' ? 'Time LARANJA' : null;
       const venci = meuTime ? e.w===meuTime : (eu && e.w===eu.name); meme(venci ? 'venceu' : 'perdeu', true); }
+    if (e.t==='go'){ roundBanner = {txt:'VALENDO!', sub:'A partida começou', life:2.5}; SFX.round && SFX.round(); }
     if (e.t==='spark') for(let i=0;i<4;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.25,c:'#ffd27a',s:2});
     if (e.t==='blood') for(let i=0;i<6;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.8)*260,life:.5,c:'#b3261e',s:3,g:1});
     if (e.t==='boom' && e.f){ for(let i=0;i<70;i++){const a=Math.random()*6.28,s=Math.random()*650; particles.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,life:.7+Math.random()*.7,c:['#fff1a8','#ffb23a','#ff6a1f','#d9301a','#4a4038'][i%5],s:6+Math.random()*10});} }
@@ -493,6 +508,17 @@ function drawHUD(ps, me, dt){
   { const mm=Math.floor(matchInfo.r/60), ss=String(matchInfo.r%60).padStart(2,'0'), ty = ROOM && ROOM.mode==='times' ? 74 : 60;
     ctx.fillStyle='#000a'; ctx.beginPath(); ctx.roundRect(W/2-36,ty-17,72,24,8); ctx.fill();
     ctx.font='bold 15px system-ui'; ctx.textAlign='center'; ctx.fillStyle = matchInfo.r<=30 ? '#ff8a5a' : '#fff'; ctx.fillText(`${mm}:${ss}`, W/2, ty); }
+  if (matchInfo.wt>0){ // sala de espera
+    ctx.fillStyle='#000b'; ctx.fillRect(0,0,W,H); ctx.textAlign='center';
+    ctx.fillStyle='#e9f59a'; ctx.font='bold 15px system-ui'; ctx.fillText('SALA DE ESPERA', W/2, H/2-130);
+    ctx.fillStyle='#fff'; ctx.font='bold 34px system-ui'; ctx.fillText(`Começa em ${matchInfo.wt}s`, W/2, H/2-88);
+    ctx.font='15px system-ui'; ctx.fillStyle='#c9d97a'; ctx.fillText(`${matchInfo.hum.length} de ${matchInfo.cap} jogadores entraram · as vagas que sobrarem viram robôs`, W/2, H/2-56);
+    matchInfo.hum.forEach((n,i)=>{ ctx.fillStyle='#fff'; ctx.font='bold 17px system-ui'; ctx.fillText('🎖️ '+n, W/2, H/2-16+i*26); });
+    const souDono = matchInfo.host===myId;
+    ctx.font='14px system-ui'; ctx.fillStyle='#fffc';
+    ctx.fillText(souDono ? 'Mande o link para os amigos e escolham esta partida em "Partidas abertas".' : 'Esperando quem criou a partida começar…', W/2, H-225);
+    startBtn.style.display = souDono ? 'block' : 'none';
+  } else startBtn.style.display = 'none';
   if (matchInfo.im>0){ ctx.fillStyle='#000c'; ctx.fillRect(0,H/2-80,W,160); ctx.textAlign='center';
     ctx.fillStyle='#c9d97a'; ctx.font='bold 16px system-ui'; ctx.fillText('FIM DA PARTIDA',W/2,H/2-44);
     ctx.fillStyle='#fff'; ctx.font='bold 36px system-ui'; ctx.fillText(matchInfo.w==='Empate' ? 'Empate!' : `${matchInfo.w} venceu!`, W/2, H/2);
@@ -512,7 +538,7 @@ function drawHUD(ps, me, dt){
   feed = feed.filter(f=>f.life>0); ctx.globalAlpha=1;
   // mira (com controle, fica na frente do boneco na direção do analógico)
   let mx0 = mouse.x, my0 = mouse.y;
-  if (typeof PAD!=='undefined' && PAD.on && PAD.usando && me){ mx0 = me.x+13-cam.x + Math.cos(PAD.ang)*150; my0 = me.y+16-cam.y + Math.sin(PAD.ang)*150; }
+  if (typeof PAD!=='undefined' && PAD.on && PAD.usando && me){ const dist = 90 + 130*(PAD.aimMag||1); mx0 = me.x+13-cam.x + Math.cos(PAD.ang)*dist; my0 = me.y+16-cam.y + Math.sin(PAD.ang)*dist; }
   { const mouse = {x:mx0, y:my0};
   ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(mouse.x,mouse.y,9,0,6.28);
   ctx.moveTo(mouse.x-15,mouse.y); ctx.lineTo(mouse.x-5,mouse.y); ctx.moveTo(mouse.x+5,mouse.y); ctx.lineTo(mouse.x+15,mouse.y);
@@ -532,6 +558,8 @@ function drawHUD(ps, me, dt){
   }
 }
 requestAnimationFrame(frame);
+const startBtn = document.getElementById('startBtn');
+startBtn.onclick = () => { if (ws && ws.readyState===1) ws.send(JSON.stringify({t:'start'})); };
 </script>
 <script src="gamepad.js"></script>
 </body>
